@@ -172,7 +172,7 @@ public class LexAn implements AutoCloseable {
 	}
 
 	private void skipThisLine(){
-		while(buffChar!=13 || buffChar !='\n' || buffChar!= -1)
+		while(buffChar!=13 && buffChar !='\n' && buffChar!= -1)
 			nextChar();
 	}
 
