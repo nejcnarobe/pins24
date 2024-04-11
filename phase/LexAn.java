@@ -325,10 +325,11 @@ public class LexAn implements AutoCloseable {
 				case ')': buffToken = new Token(new Report.Location(buffCharLine, buffCharColumn), Symbol.RPAREN, ")");
 					nextChar();
 					return;
+				//Komentarji:
 				case '#':
 					skipThisLine();
 					return;
-				//whiteSpaci
+				//WhiteSpaci:
 				case ' ': case 13: case '\t': case '\n': nextChar();
 				break;
 				case -1:return;
