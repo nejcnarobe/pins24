@@ -123,9 +123,9 @@ public class LexAn implements AutoCloseable {
 			if(buffChar=='\\'){
 				nextChar();
 				switch(buffChar){
-					case'n': ret+='\n';nextChar();break;
-					case'\\':ret+='\\';nextChar();break;
-					case'"':ret+='"';nextChar();break;
+					case'n': ret+="\\n";nextChar();break;
+					case'\\':ret+="\\\\";nextChar();break;
+					case'"':ret+="\\\"";nextChar();break;
 					default:
 					int tmpChar = buffChar;
 					nextChar();
