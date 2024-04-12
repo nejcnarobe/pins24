@@ -129,9 +129,9 @@ public class LexAn implements AutoCloseable {
 					default:
 					int tmpChar = buffChar;
 					nextChar();
-					int hexChar = charFromHex(String.format("%c%c", buffChar,tmpChar));
+					int hexChar = charFromHex(String.format("%c%c", tmpChar,buffChar));
 					if(hexChar!=-1)
-						ret+=hexChar;
+						ret+=(char)hexChar;
 					else
 						throw new Report.Error(new Report.Location(buffCharLine, buffCharColumn),String.format("Unexpected character: \"%c\"",buffChar));
 					nextChar();
@@ -148,9 +148,11 @@ public class LexAn implements AutoCloseable {
 
 	private String getWholeInt(){
 		String ret="";
-		while(buffChar>='0'&&buffChar<='9'){
+		while(buffChar>='0'&&buffChar<='9' || ((buffChar>='a' && buffChar<='z')||(buffChar>='A'&& buffChar<='Z')||buffChar=='_')){
 			if(buffChar=='\n' || buffChar==13 || buffChar==-1)
 				throw new Report.Error(new Report.Location(buffCharLine, buffCharColumn),String.format("Unexpected character: \"%c\"",buffChar));
+			if((buffChar>='a' && buffChar<='z')||(buffChar>='A'&& buffChar<='Z')||buffChar=='_')
+				throw new Report.Error(new Report.Location(buffCharLine, buffCharColumn),String.format("Identifiers can't start with numbers"));
 			ret+=(char)buffChar;
 			nextChar();
 		}
@@ -208,45 +210,55 @@ public class LexAn implements AutoCloseable {
 						if(buffChar == '\''){
 								nextChar();
 								if(tmpChar=='n')
-									buffToken = new Token(new Report.Location(buffCharLine, buffCharColumn-4,buffCharLine, buffCharColumn-1), Symbol.CHARCONST,String.format("%c", '\n'));
+									buffToken = new Token(new Report.Location(buffCharLine, buffCharColumn-4,buffCharLine, buffCharColumn-1), Symbol.CHARCONST,String.format("'\\%c'", 'n'));
 								else if(tmpChar=='\'')
-									buffToken = new Token(new Report.Location(buffCharLine, buffCharColumn-4,buffCharLine, buffCharColumn-1), Symbol.CHARCONST,String.format("%c", '\''));
+									buffToken = new Token(new Report.Location(buffCharLine, buffCharColumn-4,buffCharLine, buffCharColumn-1), Symbol.CHARCONST,String.format("'\\%c'", '\''));
 								else if(tmpChar=='\\')
-									buffToken = new Token(new Report.Location(buffCharLine, buffCharColumn-4,buffCharLine, buffCharColumn-1), Symbol.CHARCONST,String.format("%c", '\\'));
+									buffToken = new Token(new Report.Location(buffCharLine, buffCharColumn-4,buffCharLine, buffCharColumn-1), Symbol.CHARCONST,String.format("'\\%c'", '\\'));
 								return;
 							}
 							else{
 								int secondChar = buffChar;
+								if(buffChar!=-1&&buffChar!=13&&buffChar!='\n'){
 								nextChar();
 								if(buffChar=='\''){
 									nextChar();
 									int hexChar = charFromHex(String.format("%c%c", tmpChar,secondChar));
 									if(hexChar>=32 && hexChar<=126)
-										buffToken = new Token(new Report.Location(buffCharLine, buffCharColumn-5,buffCharLine, buffCharColumn-1), Symbol.CHARCONST,String.format("%c", hexChar));
+										buffToken = new Token(new Report.Location(buffCharLine, buffCharColumn-5,buffCharLine, buffCharColumn-1), Symbol.CHARCONST,String.format("'%c'", hexChar));
 									else
 									throw new Report.Error(new Report.Location(buffCharLine, buffCharColumn),String.format("Unexpected character: \"%c\"",buffChar));
 									return;
 								}
 								else
-								throw new Report.Error(new Report.Location(buffCharLine, buffCharColumn-2),String.format("Character \"'\" not closed"));
+								throw new Report.Error(new Report.Location(buffCharLine, buffCharColumn-2),String.format("Character not closed!"));
+								}
+								else
+									if(buffChar!=-1&&buffChar!=13&&buffChar!='\n')
+										throw new Report.Error(new Report.Location(buffCharLine, buffCharColumn-2),String.format("Character \"'\" not closed"));
+										else
+										throw new Report.Error(new Report.Location(buffCharLine, buffCharColumn-2),String.format("Character not closed!"));
 
 							}
 						}
 					else if(buffChar == '\''){
 						nextChar();
 						if(tmpChar>=32 && tmpChar<=126)
-							buffToken = new Token(new Report.Location(buffCharLine, buffCharColumn-3,buffCharLine, buffCharColumn-1), Symbol.CHARCONST, String.format("%c", tmpChar));
+							buffToken = new Token(new Report.Location(buffCharLine, buffCharColumn-3,buffCharLine, buffCharColumn-1), Symbol.CHARCONST, String.format("'%c'", tmpChar));
 						else
 							throw new Report.Error(new Report.Location(buffCharLine, buffCharColumn),String.format("Unexpected character: \"%c\"",buffChar));
 						return;
 					}
 					else
-						throw new Report.Error(new Report.Location(buffCharLine, buffCharColumn),String.format("Unexpected character: \"%c\"",buffChar));
+					if(buffChar!=-1&&buffChar!=13&&buffChar!='\n')
+					throw new Report.Error(new Report.Location(buffCharLine, buffCharColumn-2),String.format("Character \"'\" not closed"));
+					else
+					throw new Report.Error(new Report.Location(buffCharLine, buffCharColumn-2),String.format("Character not closed!"));
 				//nizi:
 				case '"': int curStringLine  = buffCharLine; int curStringColumn = buffCharColumn;
 					nextChar();
 					String tmpString = getWholeString();
-					buffToken = new Token(new Report.Location(curStringLine, curStringColumn,buffCharLine, buffCharColumn), Symbol.STRINGCONST, tmpString);
+					buffToken = new Token(new Report.Location(curStringLine, curStringColumn,buffCharLine, buffCharColumn), Symbol.STRINGCONST, "\"" + tmpString + "\"");
 					nextChar();
 					return;
 				//simboli:
