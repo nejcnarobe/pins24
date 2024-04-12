@@ -133,7 +133,7 @@ public class LexAn implements AutoCloseable {
 					if(hexChar!=-1)
 						ret+=(char)hexChar;
 					else
-						throw new Report.Error(new Report.Location(buffCharLine, buffCharColumn),String.format("Unexpected character: \"%c\"",buffChar));
+						throw new Report.Error(new Report.Location(buffCharLine, buffCharColumn-1),String.format("Unexpected character: \"%c\"",tmpChar));
 					nextChar();
 					break;
 				}
