@@ -172,8 +172,10 @@ public class LexAn implements AutoCloseable {
 	}
 
 	private void skipThisLine(){
-		while(buffChar!=13 && buffChar !='\n' && buffChar!= -1)
+		int startingCharLine = buffCharLine;
+		while(buffCharLine<=startingCharLine){
 			nextChar();
+		}
 	}
 
 	/**
@@ -194,7 +196,7 @@ public class LexAn implements AutoCloseable {
 			switch(buffChar){
 				case'0':case'1':case'2':case'3':case'4':case'5':case'6':case'7':case'8':case'9': int curIntLine  = buffCharLine; int curIntColumn = buffCharColumn;
 					String tmpInt = getWholeInt();
-					buffToken = new Token(new Report.Location(curIntLine, curIntColumn,buffCharLine, buffCharColumn), Symbol.INTCONST, tmpInt);
+					buffToken = new Token(new Report.Location(curIntLine, curIntColumn,buffCharLine, buffCharColumn-1), Symbol.INTCONST, tmpInt);
 					return;
 				//characterji
 				case '\'': nextChar();
@@ -328,7 +330,7 @@ public class LexAn implements AutoCloseable {
 				//Komentarji:
 				case '#':
 					skipThisLine();
-					return;
+					break;
 				//WhiteSpaci:
 				case ' ': case 13: case '\t': case '\n': nextChar();
 				break;
@@ -336,41 +338,41 @@ public class LexAn implements AutoCloseable {
 				default:
 					//keywordi in identifierji
 					if((buffChar>='a' && buffChar<='z') || (buffChar>='A' && buffChar<='Z') || buffChar == '_'){
-						String word = getWholeWord();
 						int curWordLine  = buffCharLine; int curWordColumn = buffCharColumn;
+						String word = getWholeWord();
 						switch(word){
-							case"fun": buffToken = new Token(new Report.Location(curWordLine, curWordColumn,buffCharLine, buffCharColumn), Symbol.FUN, word);
+							case"fun": buffToken = new Token(new Report.Location(curWordLine, curWordColumn,buffCharLine, buffCharColumn-1), Symbol.FUN, word);
 								nextChar();
 								return;
-							case"var": buffToken = new Token(new Report.Location(curWordLine, curWordColumn,buffCharLine, buffCharColumn), Symbol.VAR, word);
+							case"var": buffToken = new Token(new Report.Location(curWordLine, curWordColumn,buffCharLine, buffCharColumn-1), Symbol.VAR, word);
 								nextChar();
 								return;
-							case"if": buffToken = new Token(new Report.Location(curWordLine, curWordColumn,buffCharLine, buffCharColumn), Symbol.IF, word);
+							case"if": buffToken = new Token(new Report.Location(curWordLine, curWordColumn,buffCharLine, buffCharColumn-1), Symbol.IF, word);
 								nextChar();
 								return;
-							case"then": buffToken = new Token(new Report.Location(curWordLine, curWordColumn,buffCharLine, buffCharColumn), Symbol.THEN, word);
+							case"then": buffToken = new Token(new Report.Location(curWordLine, curWordColumn,buffCharLine, buffCharColumn-1), Symbol.THEN, word);
 								nextChar();
 								return;
-							case"else": buffToken = new Token(new Report.Location(curWordLine, curWordColumn,buffCharLine, buffCharColumn), Symbol.ELSE, word);
+							case"else": buffToken = new Token(new Report.Location(curWordLine, curWordColumn,buffCharLine, buffCharColumn-1), Symbol.ELSE, word);
 								nextChar();
 								return;
-							case"while": buffToken = new Token(new Report.Location(curWordLine, curWordColumn,buffCharLine, buffCharColumn), Symbol.WHILE, word);
+							case"while": buffToken = new Token(new Report.Location(curWordLine, curWordColumn,buffCharLine, buffCharColumn-1), Symbol.WHILE, word);
 								nextChar();
 								return;
-							case"do": buffToken = new Token(new Report.Location(curWordLine, curWordColumn,buffCharLine, buffCharColumn), Symbol.DO, word);
+							case"do": buffToken = new Token(new Report.Location(curWordLine, curWordColumn,buffCharLine, buffCharColumn-1), Symbol.DO, word);
 								nextChar();
 								return;
-							case"let": buffToken = new Token(new Report.Location(curWordLine, curWordColumn,buffCharLine, buffCharColumn), Symbol.LET, word);
+							case"let": buffToken = new Token(new Report.Location(curWordLine, curWordColumn,buffCharLine, buffCharColumn-1), Symbol.LET, word);
 								nextChar();
 								return;
-							case"in": buffToken = new Token(new Report.Location(curWordLine, curWordColumn,buffCharLine, buffCharColumn), Symbol.IN, word);
+							case"in": buffToken = new Token(new Report.Location(curWordLine, curWordColumn,buffCharLine, buffCharColumn-1), Symbol.IN, word);
 								nextChar();
 								return;
-							case"end": buffToken = new Token(new Report.Location(curWordLine, curWordColumn,buffCharLine, buffCharColumn), Symbol.END, word);
+							case"end": buffToken = new Token(new Report.Location(curWordLine, curWordColumn,buffCharLine, buffCharColumn-1), Symbol.END, word);
 								nextChar();
 								return;
 							default:
-								buffToken = new Token(new Report.Location(curWordLine, curWordColumn,buffCharLine, buffCharColumn), Symbol.IDENTIFIER, word);
+								buffToken = new Token(new Report.Location(curWordLine, curWordColumn,buffCharLine, buffCharColumn-1), Symbol.IDENTIFIER, word);
 								nextChar();
 								return;
 
