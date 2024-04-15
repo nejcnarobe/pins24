@@ -348,7 +348,9 @@ public class LexAn implements AutoCloseable {
 				//WhiteSpaci:
 				case ' ': case 13: case '\t': case '\n': nextChar();
 				break;
-				case -1:return;
+				case -1:
+					buffToken = new Token(new Report.Location(buffCharLine, buffCharColumn), Symbol.EOF, "-1");
+					return;
 				default:
 					//keywordi in identifierji
 					if((buffChar>='a' && buffChar<='z') || (buffChar>='A' && buffChar<='Z') || buffChar == '_'){
