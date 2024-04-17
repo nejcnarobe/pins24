@@ -159,9 +159,11 @@ public class LexAn implements AutoCloseable {
 		return ret;
 	}
 
+	//special characterji, ki lahko sledijo besedi	
 	private String getWholeWord(){
+		String specialCharacters = "\"'()\\=|!<>&+-,*/%^#";
 		String ret="";
-		while(buffChar!='\n' && buffChar!=13 && buffChar!=' ' && buffChar!='\t'&& buffChar!=-1 && buffChar!='"'){
+		while(buffChar!='\n' && buffChar!=13 && buffChar!=' ' && buffChar!='\t'&& buffChar!=-1 && !specialCharacters.contains(String.format("%c",buffChar))){
 			if((buffChar>='a' && buffChar<='z') || (buffChar>='A' && buffChar<='Z') || (buffChar>='0' && buffChar<='9') || buffChar == '_'){
 				ret+=(char)buffChar;
 				nextChar();
@@ -170,8 +172,9 @@ public class LexAn implements AutoCloseable {
 				throw new Report.Error(new Report.Location(buffCharLine, buffCharColumn),String.format("Unexpected character: \"%c\"",buffChar));
 			
 		}
-		if(buffChar!='"')
-			nextChar();
+		if(specialCharacters.contains(String.format("%c",buffChar)))
+			return ret;
+		nextChar();
 		return ret;
 	}
 
