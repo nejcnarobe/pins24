@@ -159,22 +159,12 @@ public class LexAn implements AutoCloseable {
 		return ret;
 	}
 
-	//special characterji, ki lahko sledijo besedi	
 	private String getWholeWord(){
-		String specialCharacters = "\"'()\\=|!<>&+-,*/%^#";
 		String ret="";
-		while(buffChar!='\n' && buffChar!=13 && buffChar!=' ' && buffChar!='\t'&& buffChar!=-1 && !specialCharacters.contains(String.format("%c",buffChar))){
-			if((buffChar>='a' && buffChar<='z') || (buffChar>='A' && buffChar<='Z') || (buffChar>='0' && buffChar<='9') || buffChar == '_'){
-				ret+=(char)buffChar;
-				nextChar();
-			}
-			else
-				throw new Report.Error(new Report.Location(buffCharLine, buffCharColumn),String.format("Unexpected character: \"%c\"",buffChar));
-			
+		while((buffChar>='a' && buffChar<='z') || (buffChar>='A' && buffChar<='Z') || (buffChar>='0' && buffChar<='9') || buffChar == '_'){
+			ret+=(char)buffChar;
+			nextChar();
 		}
-		if(specialCharacters.contains(String.format("%c",buffChar)))
-			return ret;
-		nextChar();
 		return ret;
 	}
 
@@ -273,7 +263,7 @@ public class LexAn implements AutoCloseable {
 						nextChar();
 					}
 					else
-						buffToken = new Token(new Report.Location(buffCharLine, buffCharColumn), Symbol.ASSIGN, "=");
+						buffToken = new Token(new Report.Location(buffCharLine, buffCharColumn-1), Symbol.ASSIGN, "=");
 					return;
 				case '|':nextChar();
 					if(buffChar == '|'){
