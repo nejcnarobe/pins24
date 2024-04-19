@@ -117,7 +117,7 @@ public class LexAn implements AutoCloseable {
 		String ret="";
 		while(buffChar!='"'){
 			if(buffChar=='\n' || buffChar==13|| buffChar==-1)
-				throw new Report.Error(new Report.Location(buffCharLine, buffCharColumn),String.format("String not finished"));
+				throw new Report.Error(new Report.Location(buffCharLine,buffCharColumn-ret.length()-1,buffCharLine, buffCharColumn),String.format("String not finished: \"%s",ret));
 			if(!(buffChar>=32 && buffChar<=126))
 			throw new Report.Error(new Report.Location(buffCharLine, buffCharColumn),String.format("Unexpected character: \"%c\"",buffChar));
 			if(buffChar=='\\'){
@@ -424,7 +424,7 @@ public class LexAn implements AutoCloseable {
 				Report.warning("Unused arguments in the command line.");
 
 			try (LexAn lexAn = new LexAn(cmdLineArgs[0])) {
-				while (lexAn.peekToken() != null)
+				while (lexAn.peekToken() != null && lexAn.peekToken().symbol()!= Token.Symbol.EOF)
 					System.out.println(lexAn.takeToken());
 			}
 
