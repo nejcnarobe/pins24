@@ -130,10 +130,10 @@ public class LexAn implements AutoCloseable {
 					int tmpChar = buffChar;
 					nextChar();
 					int hexChar = charFromHex(String.format("%c%c", tmpChar,buffChar));
-					if(hexChar!=-1)
+					if(hexChar>=32 && hexChar<=126)
 						ret+=(char)hexChar;
 					else
-						throw new Report.Error(new Report.Location(buffCharLine, buffCharColumn-1),String.format("Unexpected character: \"%c\"",tmpChar));
+						throw new Report.Error(new Report.Location(buffCharLine, buffCharColumn-2,buffCharLine,buffCharColumn),String.format("Unexpected hex character"));
 					nextChar();
 					break;
 				}
@@ -198,6 +198,8 @@ public class LexAn implements AutoCloseable {
 				//characterji
 				case '\'': nextChar();
 					int tmpChar=buffChar;
+					if(buffChar=='\'')
+					throw new Report.Error(new Report.Location(buffCharLine, buffCharColumn-1,buffCharLine,buffCharColumn),String.format("Characters can't be empty!"));
 					nextChar();
 					if(tmpChar=='\\'){
 						tmpChar=buffChar;
@@ -222,7 +224,7 @@ public class LexAn implements AutoCloseable {
 									if(hexChar>=32 && hexChar<=126)
 										buffToken = new Token(new Report.Location(buffCharLine, buffCharColumn-5,buffCharLine, buffCharColumn-1), Symbol.CHARCONST,String.format("'%c'", hexChar));
 									else
-									throw new Report.Error(new Report.Location(buffCharLine, buffCharColumn),String.format("Unexpected character: \"%c\"",buffChar));
+										throw new Report.Error(new Report.Location(buffCharLine, buffCharColumn-4,buffCharLine,buffCharColumn-2),String.format("Unexpected hex character"));
 									return;
 								}
 								else
@@ -231,7 +233,7 @@ public class LexAn implements AutoCloseable {
 								else
 									if(buffChar!=-1&&buffChar!=13&&buffChar!='\n')
 										throw new Report.Error(new Report.Location(buffCharLine, buffCharColumn-2),String.format("Character \"'\" not closed"));
-										else
+									else
 										throw new Report.Error(new Report.Location(buffCharLine, buffCharColumn-2),String.format("Character not closed!"));
 
 							}
@@ -245,10 +247,12 @@ public class LexAn implements AutoCloseable {
 						return;
 					}
 					else
-					if(buffChar!=-1&&buffChar!=13&&buffChar!='\n')
-					throw new Report.Error(new Report.Location(buffCharLine, buffCharColumn-2),String.format("Character \"'\" not closed"));
+					if(tmpChar<32 || tmpChar>126)
+						throw new Report.Error(new Report.Location(buffCharLine, buffCharColumn-1),String.format("Not a valid character!"));
+					else if(buffChar!=-1&&buffChar!=13&&buffChar!='\n')
+						throw new Report.Error(new Report.Location(buffCharLine, buffCharColumn),String.format("Character \"'\" not closed"));
 					else
-					throw new Report.Error(new Report.Location(buffCharLine, buffCharColumn-2),String.format("Character not closed!"));
+						throw new Report.Error(new Report.Location(buffCharLine, buffCharColumn),String.format("Character not closed!"));
 				//nizi:
 				case '"': int curStringLine  = buffCharLine; int curStringColumn = buffCharColumn;
 					nextChar();
@@ -272,7 +276,7 @@ public class LexAn implements AutoCloseable {
 						return;
 					}
 					else{
-						throw new Report.Error(new Report.Location(buffCharLine, buffCharColumn-1),String.format("Unexpected character: \"|\""));
+						throw new Report.Error(new Report.Location(buffCharLine, buffCharColumn-1),String.format("Unexpected character: |. Did you mean ||?"));
 					}
 				case '!':nextChar();
 					if(buffChar == '='){
@@ -305,7 +309,7 @@ public class LexAn implements AutoCloseable {
 						return;
 					}
 					else{
-						throw new Report.Error(new Report.Location(buffCharLine, buffCharColumn-1),String.format("Unexpected character: \"&\""));
+						throw new Report.Error(new Report.Location(buffCharLine, buffCharColumn-1),String.format("Unexpected character: &. Did you mean &&?"));
 					}
 				case '+': buffToken = new Token(new Report.Location(buffCharLine, buffCharColumn), Symbol.ADD, "+");
 					nextChar();
@@ -342,7 +346,7 @@ public class LexAn implements AutoCloseable {
 				case ' ': case 13: case '\t': case '\n': nextChar();
 				break;
 				case -1:
-					buffToken = new Token(new Report.Location(buffCharLine, buffCharColumn), Symbol.EOF, "-1");
+					buffToken = new Token(new Report.Location(0, 0), Symbol.EOF, "-1");
 					return;
 				default:
 					//keywordi in identifierji
@@ -426,6 +430,7 @@ public class LexAn implements AutoCloseable {
 			try (LexAn lexAn = new LexAn(cmdLineArgs[0])) {
 				while (lexAn.peekToken() != null && lexAn.peekToken().symbol()!= Token.Symbol.EOF)
 					System.out.println(lexAn.takeToken());
+				System.out.println(lexAn.takeToken());
 			}
 
 			// Upajmo, da kdaj pridemo to te tocke.
