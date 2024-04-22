@@ -292,7 +292,7 @@ public class LexAn implements AutoCloseable {
 						nextChar();
 					}
 					else
-						buffToken = new Token(new Report.Location(buffCharLine, buffCharColumn), Symbol.GTH, ">");
+						buffToken = new Token(new Report.Location(buffCharLine, buffCharColumn-1), Symbol.GTH, ">");
 					return;
 				case '<':nextChar();
 					if(buffChar == '='){
@@ -300,7 +300,7 @@ public class LexAn implements AutoCloseable {
 						nextChar();
 					}
 					else
-						buffToken = new Token(new Report.Location(buffCharLine, buffCharColumn), Symbol.LTH, "<");
+						buffToken = new Token(new Report.Location(buffCharLine, buffCharColumn-1), Symbol.LTH, "<");
 					return;
 				case '&':nextChar();
 					if(buffChar == '&'){

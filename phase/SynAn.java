@@ -197,16 +197,26 @@ public class SynAn implements AutoCloseable {
 	}
 
 	private void parseExpression(){
-		parseAnd();
-		parseExpression2();
+		parseOr();
 	}
 
-	private void parseExpression2(){
+
+	private void parseOr(){
+		parseAnd();
+		parseOr2();
+	}
+
+	private void parseOr2(){
 		switch(lexAn.peekToken().symbol()){
 			case OR: check(Token.Symbol.OR);
 				parseAnd();
-				parseExpression2();
+				parseOr2();
 				return;
+			case LPAREN: check(Token.Symbol.LPAREN);
+			check(Token.Symbol.OR);
+			parseAnd();
+			parseOr2();
+			check(Token.Symbol.RPAREN);
 			default: return;
 		}
 	}
@@ -336,9 +346,9 @@ public class SynAn implements AutoCloseable {
 				parseElement1();
 				return;
 			case LPAREN: check(Token.Symbol.LPAREN);
-				parseElement();
-				check(Token.Symbol.RPAREN);
-				return;
+			parseExpression();
+			check(Token.Symbol.RPAREN);
+			return;
 			default:parseConst();
 		}
 		
@@ -346,7 +356,7 @@ public class SynAn implements AutoCloseable {
 
 	private void parseElement1(){
 		switch(lexAn.peekToken().symbol()){
-			case LPAREN: check(Token.Symbol.LPAREN);
+			case LPAREN:check(Token.Symbol.LPAREN);
 				parseArguments();
 				check(Token.Symbol.RPAREN);
 				return;
