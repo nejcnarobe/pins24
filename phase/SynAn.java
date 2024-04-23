@@ -100,7 +100,9 @@ public class SynAn implements AutoCloseable {
 		switch(lexAn.peekToken().symbol()){
 			case IDENTIFIER: parseParametersT();
 				return;
-			default: return;
+			case RPAREN: return;
+			default:
+			throw new Report.Error(lexAn.peekToken().location(),String.format("Unexpected token: %s. An identifier or an ) is expected.",lexAn.peekToken().lexeme()));
 		}
 	}
 
@@ -142,9 +144,15 @@ public class SynAn implements AutoCloseable {
 				parseStatements();
 				check(Token.Symbol.END);
 				return;
-			default:
+			case LPAREN:case ADD:case SUB:case NOT:case PTR:case IDENTIFIER:case CHARCONST:case STRINGCONST: case INTCONST:
 				parseExpression();
 				parseStatement2();
+				return;
+			default:
+			if(!lexAn.peekToken().lexeme().equals("-1"))
+				throw new Report.Error(lexAn.peekToken().location(),String.format("Unexpected token: %s. A statement is expected.",lexAn.peekToken().lexeme()));
+			else
+				throw new Report.Error(lexAn.peekToken().location(),String.format("A statement is expected."));
 		}
 	}
 
@@ -197,7 +205,15 @@ public class SynAn implements AutoCloseable {
 	}
 
 	private void parseExpression(){
-		parseOr();
+		switch(lexAn.peekToken().symbol()){
+			case THEN: case DO: case EOF:
+				if(!lexAn.peekToken().lexeme().equals("-1"))
+					throw new Report.Error(lexAn.peekToken().location(),String.format("Unexpected token: %s. An expression is expected.",lexAn.peekToken().lexeme()));
+				else
+				throw new Report.Error(lexAn.peekToken().location(),String.format("An expression is expected."));
+			default:
+				parseOr();
+		}
 	}
 
 
