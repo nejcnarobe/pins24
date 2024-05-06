@@ -127,7 +127,13 @@ public class SynAn implements AutoCloseable {
 				List<Init> init = parseInitializers();
 				if(init==null||init.size()==0){
 					init = new ArrayList<Init>();
-					init.add(new AST.Init(new AtomExpr(AtomExpr.Type.INTCONST, "1"), new AtomExpr(AtomExpr.Type.INTCONST, "0")));
+					AtomExpr num = new AtomExpr(AtomExpr.Type.INTCONST, "1");
+					AtomExpr value =  new AtomExpr(AtomExpr.Type.INTCONST, "0");
+					Init initializer = new AST.Init(num,value);
+					init.add(initializer);
+					attrLoc.put(initializer,new Report.Location(startVar,assign));
+					attrLoc.put(num,new Report.Location(0,0,0,0));
+					attrLoc.put(value,new Report.Location(0,0,0,0));
 					VarDef varDef = new VarDef(idV.lexeme(), init);
 					attrLoc.put(varDef,new Report.Location(startVar,assign));
 					return varDef;
@@ -559,7 +565,9 @@ public class SynAn implements AutoCloseable {
 
 	private List<Init> parseInitializersT(){
 		List<Init> ret = new ArrayList<Init>();
-		ret.add(parseInitializer());
+		Init init = parseInitializer();
+		ret.add(init);
+		attrLoc.put(init,new Report.Location(attrLoc.get(init),attrLoc.get(init)));
 		List<Init> t2 = parseInitializersT2();
 		if(t2!=null)
 			ret.addAll(t2);
@@ -577,17 +585,23 @@ public class SynAn implements AutoCloseable {
 	private AST.Init parseInitializer(){
 		switch(lexAn.peekToken().symbol()){
 			case CHARCONST: Token cConst =  check(Token.Symbol.CHARCONST);
-				AST.Init chrInit = new AST.Init(new AtomExpr(Type.INTCONST, "1"),new AtomExpr(Type.CHRCONST, cConst.lexeme()));
+				AtomExpr charConst = new AtomExpr(Type.CHRCONST, cConst.lexeme());
+				AST.Init chrInit = new AST.Init(new AtomExpr(Type.INTCONST, "1"),charConst);
+				attrLoc.put(charConst,cConst);
 				attrLoc.put(chrInit,cConst);
 				return chrInit;
 			case STRINGCONST: Token sConst = check(Token.Symbol.STRINGCONST);
-				AST.Init strInit = new AST.Init(new AtomExpr(Type.INTCONST, "1"),new AtomExpr(Type.STRCONST, sConst.lexeme()));
+				AtomExpr stringConst = new AtomExpr(Type.STRCONST, sConst.lexeme());
+				AST.Init strInit = new AST.Init(new AtomExpr(Type.INTCONST, "1"),stringConst);
+				attrLoc.put(stringConst,sConst);
 				attrLoc.put(strInit,sConst);
 				return strInit;
 			case INTCONST: Token iConst = check(Token.Symbol.INTCONST);
 				AtomExpr init2 = parseInitializer2();
 				if(init2==null){
-					AST.Init intInit = new AST.Init(new AtomExpr(Type.INTCONST, "1"),new AtomExpr(Type.INTCONST, iConst.lexeme()));
+					AtomExpr intConst = new AtomExpr(Type.INTCONST, iConst.lexeme());
+					AST.Init intInit = new AST.Init(new AtomExpr(Type.INTCONST, "1"),intConst);
+					attrLoc.put(intConst,iConst);
 					attrLoc.put(intInit,iConst);
 					return intInit;
 				}
