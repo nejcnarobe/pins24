@@ -1,8 +1,30 @@
 package pins24.phase;
 
 import java.lang.runtime.SwitchBootstraps;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 
 import pins24.common.*;
+import pins24.common.AST.AssignStmt;
+import pins24.common.AST.AtomExpr;
+import pins24.common.AST.BinExpr;
+import pins24.common.AST.AtomExpr.Type;
+import pins24.common.AST.BinExpr.Oper;
+import pins24.common.AST.Expr;
+import pins24.common.AST.ExprStmt;
+import pins24.common.AST.FunDef;
+import pins24.common.AST.IfStmt;
+import pins24.common.AST.Init;
+import pins24.common.AST.LetStmt;
+import pins24.common.AST.MainDef;
+import pins24.common.AST.NameExpr;
+import pins24.common.AST.Nodes;
+import pins24.common.AST.ParDef;
+import pins24.common.AST.Stmt;
+import pins24.common.AST.UnExpr;
+import pins24.common.AST.VarDef;
+import pins24.common.AST.WhileStmt;
 
 /**
  * Sintaksni analizator.
@@ -40,114 +62,171 @@ public class SynAn implements AutoCloseable {
 		return token;
 	}
 
+	private HashMap<AST.Node, Report.Locatable> attrLoc;
+
 	/**
 	 * Opravi sintaksno analizo.
 	 */
-	public void parse() {
-		parseProgram();
+	public AST.Node parse(HashMap<AST.Node, Report.Locatable> attrLoc) {
+		this.attrLoc = attrLoc;
+		final AST.Nodes<AST.MainDef> defs = parseProgram();
 		if (lexAn.peekToken().symbol() != Token.Symbol.EOF)
 			Report.warning(lexAn.peekToken(),
-					"Unexpected text '" + lexAn.peekToken().lexeme() + "...' at the end of the program.");
+				"Unexpected text '" + lexAn.peekToken().lexeme() + "...' at the end of the program.");
+		return defs;
 	}
 
 	/**
 	 * Opravi sintaksno analizo celega programa.
 	 */
-	private void parseProgram() {
+	private Nodes<MainDef> parseProgram() {
 		switch(lexAn.peekToken().symbol()){
 			case EOF: throw new Report.Error("Source file can't be empty!");
-			default: parseDefinition();
-				parseProgram2();
-				return;
+			default: 
+				List<MainDef> defs = new ArrayList<MainDef>();
+				MainDef def = parseDefinition();
+				defs.add(def);
+				Nodes<MainDef> p2 = parseProgram2();
+				if(p2==null)
+					return new Nodes<MainDef>(defs);
+				else{
+					defs.addAll(p2.getAll());
+					return new Nodes<MainDef>(defs);
+				}
 		}
 	}
 
-	private void parseProgram2(){
+	private Nodes<MainDef> parseProgram2(){
 		switch(lexAn.peekToken().symbol()){
-			case EOF: return;
-			default: parseProgram();
+			case EOF: return null;
+			default: return parseProgram();
 		}
 	}
 
-	private void parseDefinition(){
+	private MainDef parseDefinition(){
 		switch(lexAn.peekToken().symbol()){
-			case FUN: check(Token.Symbol.FUN);
-				check(Token.Symbol.IDENTIFIER);
+			case FUN: Token startFun = check(Token.Symbol.FUN);
+				Token idF = check(Token.Symbol.IDENTIFIER);
 				check(Token.Symbol.LPAREN);
-				parseParameters();
-				check(Token.Symbol.RPAREN);
-				parseDefinition2();
-				return;
-			case VAR: check(Token.Symbol.VAR);
-				check(Token.Symbol.IDENTIFIER);
-				check(Token.Symbol.ASSIGN);
-				parseInitializers();
-			case EOF:return;
+				List<ParDef> params = parseParameters();
+				Token endFun = check(Token.Symbol.RPAREN);
+				List<Stmt> stmts = parseDefinition2();
+				if(stmts==null)
+					stmts = new ArrayList<AST.Stmt>();
+				if(params == null)
+					params = new ArrayList<AST.ParDef>();
+				FunDef funDef = new FunDef(idF.lexeme(), params, stmts);
+				if(stmts.size() != 0)
+					attrLoc.put(funDef,new Report.Location(startFun,attrLoc.get(stmts.get(stmts.size()-1))));
+				else
+					attrLoc.put(funDef,new Report.Location(startFun,endFun));
+				return funDef;
+			case VAR: Token startVar = check(Token.Symbol.VAR);
+				Token idV = check(Token.Symbol.IDENTIFIER);
+				Token assign = check(Token.Symbol.ASSIGN);
+				List<Init> init = parseInitializers();
+				if(init==null||init.size()==0){
+					init = new ArrayList<Init>();
+					init.add(new AST.Init(new AtomExpr(AtomExpr.Type.INTCONST, "1"), new AtomExpr(AtomExpr.Type.INTCONST, "0")));
+					VarDef varDef = new VarDef(idV.lexeme(), init);
+					attrLoc.put(varDef,new Report.Location(startVar,assign));
+					return varDef;
+				}
+				else{
+					VarDef varDef = new VarDef(idV.lexeme(), init);
+					attrLoc.put(varDef,new Report.Location(startVar,attrLoc.get(init.get(init.size()-1))));
+					return varDef;
+				}
+				
+			case EOF:return null;
 			default: throw new Report.Error(lexAn.peekToken().location(),String.format("Unexpected token: %s",lexAn.peekToken().lexeme()));
 		}
 	}
 
-	private void parseDefinition2(){
+	private List<Stmt> parseDefinition2(){
 		switch(lexAn.peekToken().symbol()){
 			case ASSIGN: check(Token.Symbol.ASSIGN);
-				parseStatements();
-				return;
-			default: return;
+				return parseStatements();
+			default: return null;
 		}
 	}
 
-	private void parseParameters(){
+	private List<ParDef> parseParameters(){
 		switch(lexAn.peekToken().symbol()){
-			case IDENTIFIER: parseParametersT();
-				return;
-			case RPAREN: return;
+			case IDENTIFIER:
+				return parseParametersT();
+			case RPAREN: return null;
 			default:
 			throw new Report.Error(lexAn.peekToken().location(),String.format("Unexpected token: %s. An identifier or an ) is expected.",lexAn.peekToken().lexeme()));
 		}
 	}
 
-	private void parseParametersT(){
+	private List<ParDef> parseParametersT(){
 		switch(lexAn.peekToken().symbol()){
-			case IDENTIFIER: check(Token.Symbol.IDENTIFIER);
-				parseParametersT2();
-				return;
+			case IDENTIFIER: Token id = check(Token.Symbol.IDENTIFIER);
+				List<ParDef> ret = new ArrayList<ParDef>();
+				ParDef par = new ParDef(id.lexeme());
+				ret.add(par);
+				attrLoc.put(par, id);
+				List<ParDef> t2 =parseParametersT2();
+				if(t2!=null)
+					ret.addAll(t2);
+				return ret;
 			default: throw new Report.Error(lexAn.peekToken().location(),String.format("Unexpected token: %s",lexAn.peekToken().lexeme()));
 		}
 	}
 
-	private void parseParametersT2(){
+	private List<ParDef> parseParametersT2(){
 		switch(lexAn.peekToken().symbol()){
 			case COMMA: check(Token.Symbol.COMMA);
-				parseParametersT();
-				return;
-			default: return;
+				return parseParametersT();
+			default: return null;
 		}
 	}
 
-	private void parseStatement(){
+	//Lokacija End
+	private Stmt parseStatement(){
 		switch(lexAn.peekToken().symbol()){
-			case IF: check(Token.Symbol.IF);
-				parseExpression();
+			case IF: Token startif = check(Token.Symbol.IF);
+				Expr cond = parseExpression();
 				check(Token.Symbol.THEN);
-				parseStatements();
-				parseStatement3();
-				return;
-			case WHILE: check(Token.Symbol.WHILE);
-				parseExpression();
+				List<Stmt> thenStatements = parseStatements();
+				List<Stmt> elseStatements = parseStatement3();
+				Token endIf = check(Token.Symbol.END);
+				if(elseStatements == null)
+					elseStatements = new ArrayList<Stmt>();
+				IfStmt ifStmt = new IfStmt(cond, thenStatements, elseStatements);
+				attrLoc.put(ifStmt,new Report.Location(startif,endIf));
+				return ifStmt;
+			case WHILE: Token startWhile = check(Token.Symbol.WHILE);
+				Expr wCond = parseExpression();
 				check(Token.Symbol.DO);
-				parseStatements();
-				check(Token.Symbol.END);
-				return;
-			case LET: check(Token.Symbol.LET);
-				parseDefinitionT();
+				List<Stmt> doStatements = parseStatements();
+				Token endWhile = check(Token.Symbol.END);
+				WhileStmt whileStmt = new WhileStmt(wCond, doStatements);
+				attrLoc.put(whileStmt,new Report.Location(startWhile,endWhile));
+				return whileStmt;
+			case LET: Token startLet = check(Token.Symbol.LET);
+				List<MainDef> defs =parseDefinitionT();
 				check(Token.Symbol.IN);
-				parseStatements();
-				check(Token.Symbol.END);
-				return;
+				List<Stmt> stmts = parseStatements();
+				Token endLet =check(Token.Symbol.END);
+				LetStmt letStmt = new LetStmt(defs, stmts);
+				attrLoc.put(letStmt,new Report.Location(startLet,endLet));
+				return letStmt;
 			case LPAREN:case ADD:case SUB:case NOT:case PTR:case IDENTIFIER:case CHARCONST:case STRINGCONST: case INTCONST:
-				parseExpression();
-				parseStatement2();
-				return;
+				Expr ex1 = parseExpression();
+				Expr ex2 = parseStatement2();
+				if(ex2 == null){
+					ExprStmt exprStmt = new ExprStmt(ex1);
+					attrLoc.put(exprStmt,new Report.Location(attrLoc.get(ex1),attrLoc.get(ex1)));
+					return exprStmt;
+				}
+				else{
+					AssignStmt assignStmt = new AssignStmt(ex1, ex2);
+					attrLoc.put(assignStmt,new Report.Location(attrLoc.get(ex1),attrLoc.get(ex2)));
+					return assignStmt;
+				}
 			default:
 			if(!lexAn.peekToken().lexeme().equals("-1"))
 				throw new Report.Error(lexAn.peekToken().location(),String.format("Unexpected token: %s. A statement is expected.",lexAn.peekToken().lexeme()));
@@ -156,55 +235,60 @@ public class SynAn implements AutoCloseable {
 		}
 	}
 
-	private void parseStatement2(){
+	private Expr parseStatement2(){
 		switch(lexAn.peekToken().symbol()){
 			case ASSIGN: check(Token.Symbol.ASSIGN);
-				parseExpression();
-				return;
-			default: return;
+				return parseExpression();
+			default: return null;
 		}
 	}
 
-	private void parseStatement3(){
+	private List<Stmt> parseStatement3(){
 		switch(lexAn.peekToken().symbol()){
-			case END: check(Token.Symbol.END);
-				return;
+			case END:;
+				return null;
 			case ELSE: check(Token.Symbol.ELSE);
-				parseStatements();
-				check(Token.Symbol.END);
-				return;
+				List<Stmt> ret = parseStatements();
+				return ret;
 			default: throw new Report.Error(lexAn.peekToken().location(),String.format("Unexpected token: %s",lexAn.peekToken().lexeme()));
 		}
 	}
 
-	private void parseStatements(){
-		parseStatement();
-		parseStatements2();
+	private List<Stmt> parseStatements(){
+		List<Stmt> ret = new ArrayList<Stmt>();
+		ret.add(parseStatement());
+		List<Stmt> st2 = parseStatements2();
+		if(st2!=null)
+			ret.addAll(st2);
+		return ret;
 	}
 
-	private void parseStatements2(){
+	private List<Stmt> parseStatements2(){
 		switch(lexAn.peekToken().symbol()){
 			case COMMA: check(Token.Symbol.COMMA);
-				parseStatements();
-				return;
-			default: return;
+			return parseStatements();
+			default: return null;
 		}
 	}
 
-	private void parseDefinitionT(){
-		parseDefinition();
-		parseDefinitionT2();
+	private List<MainDef> parseDefinitionT(){
+		List<MainDef> ret = new ArrayList<MainDef>();
+		ret.add(parseDefinition());
+		List<MainDef> t2 = parseDefinitionT2();
+		if(t2!=null)
+			ret.addAll(t2);
+		return ret;
 	}
 
-	private void parseDefinitionT2(){
+	private List<MainDef> parseDefinitionT2(){
 		switch(lexAn.peekToken().symbol()){
-			case FUN: case VAR: parseDefinitionT();
-				return;
-			default: return;
+			case FUN: case VAR: 
+				return parseDefinitionT();
+			default: return null;
 		}
 	}
 
-	private void parseExpression(){
+	private Expr parseExpression(){
 		switch(lexAn.peekToken().symbol()){
 			case THEN: case DO: case EOF:
 				if(!lexAn.peekToken().lexeme().equals("-1"))
@@ -212,250 +296,335 @@ public class SynAn implements AutoCloseable {
 				else
 				throw new Report.Error(lexAn.peekToken().location(),String.format("An expression is expected."));
 			default:
-				parseOr();
+				return parseOr();
 		}
 	}
 
 
-	private void parseOr(){
-		parseAnd();
-		parseOr2();
+	private Expr parseOr(){
+		Expr and = parseAnd();
+		Expr ret = parseOr2(and);
+		return ret;
 	}
 
-	private void parseOr2(){
+	private Expr parseOr2(Expr in){
 		switch(lexAn.peekToken().symbol()){
 			case OR: check(Token.Symbol.OR);
-				parseAnd();
-				parseOr2();
-				return;
+				Expr oAnd = parseAnd();
+				BinExpr retO = new BinExpr(BinExpr.Oper.OR, in ,oAnd);
+				attrLoc.put(retO,new Report.Location(attrLoc.get(in),attrLoc.get(oAnd)));
+				Expr oOr2 = parseOr2(retO);
+				return oOr2;
+				/*
 			case LPAREN: check(Token.Symbol.LPAREN);
 			check(Token.Symbol.OR);
 			parseAnd();
 			parseOr2();
 			check(Token.Symbol.RPAREN);
-			default: return;
+			*/
+			default: return in;
 		}
 	}
 
-	private void parseAnd(){
-		parseCompare();
-		parseAnd2();
+	private Expr parseAnd(){
+		Expr comp = parseCompare();
+		Expr ret = parseAnd2(comp);
+		return ret;
 	}
 
-	private void parseAnd2(){
+	private Expr parseAnd2(Expr in){
 		switch(lexAn.peekToken().symbol()){
 			case AND: check(Token.Symbol.AND);
-				parseCompare();
-				parseAnd2();
-				return;
-			default: return;
+				Expr aCom = parseCompare();
+				BinExpr retA = new BinExpr(BinExpr.Oper.AND, in ,aCom);
+				attrLoc.put(retA,new Report.Location(attrLoc.get(in),attrLoc.get(aCom)));
+				Expr aAnd2 = parseAnd2(retA);
+				return aAnd2;
+			default: return in;
 		}
 	}
 
-	private void parseCompare(){
-		parseAdditive();
-		parseCompare2();
+	private Expr parseCompare(){
+		Expr add = parseAdditive();
+		Expr ret = parseCompare2(add);
+		return ret;
 	}
 
-	private void parseCompare2(){
+	private Expr parseCompare2(Expr in){
 		switch(lexAn.peekToken().symbol()){
 			case EQU: check(Token.Symbol.EQU);
-				parseAdditive();
-				return;
+				Expr equ = parseAdditive();
+				BinExpr retEqu = new BinExpr(BinExpr.Oper.EQU, in ,equ);
+				attrLoc.put(retEqu,new Report.Location(attrLoc.get(in),attrLoc.get(equ)));
+				return retEqu;
 			case NEQ: check(Token.Symbol.NEQ);
-				parseAdditive();
-				return;
+				Expr neq = parseAdditive();
+				BinExpr retNeq = new BinExpr(BinExpr.Oper.NEQ, in ,neq);
+				attrLoc.put(retNeq,new Report.Location(attrLoc.get(in),attrLoc.get(neq)));
+				return retNeq;
 			case GTH: check(Token.Symbol.GTH);
-				parseAdditive();
-				return;
+				Expr gth = parseAdditive();
+				BinExpr retGth = new BinExpr(BinExpr.Oper.GTH, in ,gth);
+				attrLoc.put(retGth,new Report.Location(attrLoc.get(in),attrLoc.get(gth)));
+				return retGth;
 			case LTH: check(Token.Symbol.LTH);
-				parseAdditive();
-				return;
+				Expr lth = parseAdditive();
+				BinExpr retLth = new BinExpr(BinExpr.Oper.LTH, in ,lth);
+				attrLoc.put(retLth,new Report.Location(attrLoc.get(in),attrLoc.get(lth)));
+				return retLth;
 			case LEQ: check(Token.Symbol.LEQ);
-				parseAdditive();
-				return;
+				Expr leq = parseAdditive();
+				BinExpr retLeq = new BinExpr(BinExpr.Oper.LEQ, in ,leq);
+				attrLoc.put(retLeq,new Report.Location(attrLoc.get(in),attrLoc.get(leq)));
+				return retLeq;
 			case GEQ: check(Token.Symbol.GEQ);
-				parseAdditive();
-				return;
-			default: return;
+				Expr geq = parseAdditive();
+				BinExpr retGeq = new BinExpr(BinExpr.Oper.GEQ, in ,geq);
+				attrLoc.put(retGeq,new Report.Location(attrLoc.get(in),attrLoc.get(geq)));
+				return retGeq;
+			default: return in;
 		}
 	}
 
-	private void parseAdditive(){
-		parseMultiplative();
-		parseAdditive2();
+	private Expr parseAdditive(){
+		Expr mul = parseMultiplative();
+		Expr ret = parseAdditive2(mul);
+		return ret;
 	}
 
-	private void parseAdditive2(){
+	private Expr parseAdditive2(Expr in){
 		switch(lexAn.peekToken().symbol()){
 			case ADD: check(Token.Symbol.ADD);
-				parseMultiplative();
-				parseAdditive2();
-				return;
+				Expr aMul = parseMultiplative();
+				BinExpr retA = new BinExpr(BinExpr.Oper.ADD, in ,aMul);
+				attrLoc.put(retA,new Report.Location(attrLoc.get(in),attrLoc.get(aMul)));
+				Expr aAdd2 = parseAdditive2(retA);
+				return aAdd2;
 			case SUB: check(Token.Symbol.SUB);
-				parseMultiplative();
-				parseAdditive2();
-				return;
-			default: return;
+				Expr sMul = parseMultiplative();
+				BinExpr retS = new BinExpr(BinExpr.Oper.SUB, in ,sMul);
+				attrLoc.put(retS,new Report.Location(attrLoc.get(in),attrLoc.get(sMul)));
+				Expr sAdd2 = parseAdditive2(retS);
+				return sAdd2;
+			default: return in;
 		}
 	}
 
-	private void parseMultiplative(){
-		parsePrefix();
-		parseMultiplative2();
+	private Expr parseMultiplative(){
+		Expr pref = parsePrefix();
+		Expr ret = parseMultiplative2(pref);
+		return ret;
 	}
 
-	private void parseMultiplative2(){
+	private Expr parseMultiplative2(Expr in){
 		switch(lexAn.peekToken().symbol()){
 			case MUL: check(Token.Symbol.MUL);
-				parsePrefix();
-				parseMultiplative2();
-				return;
+				Expr mPref = parsePrefix();
+				BinExpr retM = new BinExpr(BinExpr.Oper.MUL, in ,mPref);
+				attrLoc.put(retM,new Report.Location(attrLoc.get(in),attrLoc.get(mPref)));
+				Expr mMul2 = parseMultiplative2(retM);
+				return mMul2;
 			case DIV: check(Token.Symbol.DIV);
-				parsePrefix();
-				parseMultiplative2();
-				return;
+				Expr dPref = parsePrefix();
+				BinExpr retD = new BinExpr(BinExpr.Oper.DIV, in ,dPref);
+				attrLoc.put(retD,new Report.Location(attrLoc.get(in),attrLoc.get(dPref)));
+				Expr dMul2 = parseMultiplative2(retD);
+				return dMul2;
 			case MOD: check(Token.Symbol.MOD);
-				parsePrefix();
-				parseMultiplative2();
-				return;
-			default: return;
+				Expr moPref = parsePrefix();
+				BinExpr retMo = new BinExpr(BinExpr.Oper.MOD, in ,moPref);
+				attrLoc.put(retMo,new Report.Location(attrLoc.get(in),attrLoc.get(moPref)));
+				Expr moMul2 = parseMultiplative2(retMo);
+				return moMul2;
+			default: return in;
 		}
 	}
 
-	private void parsePrefix(){
+	private Expr parsePrefix(){
 		switch(lexAn.peekToken().symbol()){
 			case NOT: check(Token.Symbol.NOT);
-				parsePrefix();
-				return;
+				Expr nTmp =parsePrefix();
+				Expr nElem = new AST.UnExpr(AST.UnExpr.Oper.NOT,nTmp);
+				attrLoc.put(nElem,new Report.Location(attrLoc.get(nTmp).location().begLine(), attrLoc.get(nTmp).location().begColumn()-1, attrLoc.get(nTmp).location().endLine(), attrLoc.get(nTmp).location().endColumn()));
+				return nElem;
 			case ADD: check(Token.Symbol.ADD);
-				parsePrefix();
-				return;
+				Expr aTmp =parsePrefix();
+				Expr aElem = new AST.UnExpr(AST.UnExpr.Oper.ADD,aTmp);
+				attrLoc.put(aElem,new Report.Location(attrLoc.get(aTmp).location().begLine(), attrLoc.get(aTmp).location().begColumn()-1, attrLoc.get(aTmp).location().endLine(), attrLoc.get(aTmp).location().endColumn()));
+				return aElem;
 			case SUB: check(Token.Symbol.SUB);
-				parsePrefix();
-				return;
+				Expr sTmp =parsePrefix();
+				Expr sElem = new AST.UnExpr(AST.UnExpr.Oper.SUB,sTmp);
+				attrLoc.put(sElem,new Report.Location(attrLoc.get(sTmp).location().begLine(), attrLoc.get(sTmp).location().begColumn()-1, attrLoc.get(sTmp).location().endLine(), attrLoc.get(sTmp).location().endColumn()));
+				return sElem;
 			case PTR: check(Token.Symbol.PTR);
-				parsePrefix();
-				return;
-			default: parsePostfix();
-				return;
+				Expr pTmp =parsePrefix();
+				Expr pElem = new AST.UnExpr(AST.UnExpr.Oper.MEMADDR,pTmp);
+				attrLoc.put(pElem,new Report.Location(attrLoc.get(pTmp).location().begLine(), attrLoc.get(pTmp).location().begColumn()-1, attrLoc.get(pTmp).location().endLine(), attrLoc.get(pTmp).location().endColumn()));
+				return pElem;
+			default: return parsePostfix();
 		}
 	}
 
-	private void parsePostfix(){
-		parseElement();
-		parsePostfix2();
-	}
-
-	private void parsePostfix2(){
-		switch(lexAn.peekToken().symbol()){
-			case PTR: check(Token.Symbol.PTR);
-				parsePostfix2();
-				return;
-			default: return;
+	private Expr parsePostfix(){
+		Expr elem = parseElement();
+		int postfixes = parsePostfix2();
+		if(postfixes==0)
+			return elem;
+		else{
+			for(int i=0;i<postfixes;i++){
+				Expr elem1 = elem;
+				elem = new AST.UnExpr(UnExpr.Oper.VALUEAT,elem);
+				attrLoc.put(elem,new Report.Location(attrLoc.get(elem1).location().begLine(),attrLoc.get(elem1).location().begColumn(),attrLoc.get(elem1).location().endLine(),attrLoc.get(elem1).location().endColumn()+1+i));
+			}
+			return elem;
 		}
 	}
 
-	private void parseElement(){
+	private int parsePostfix2(){
 		switch(lexAn.peekToken().symbol()){
-			case IDENTIFIER: check(Token.Symbol.IDENTIFIER);
-				parseElement1();
-				return;
-			case LPAREN: check(Token.Symbol.LPAREN);
-			parseExpression();
-			check(Token.Symbol.RPAREN);
-			return;
-			default:parseConst();
+			case PTR: check(Token.Symbol.PTR);
+				return parsePostfix2() + 1;
+			default: return 0;
+		}
+	}
+
+	private Expr parseElement(){
+		switch(lexAn.peekToken().symbol()){
+			case IDENTIFIER: Token identifier = check(Token.Symbol.IDENTIFIER);
+				List<Expr> elem1 = parseElement1();
+				if(elem1==null){
+					AST.VarExpr vExp = new AST.VarExpr(identifier.lexeme());
+					attrLoc.put(vExp,identifier);
+					return vExp;
+				}
+				else{
+					AST.CallExpr cExp = new AST.CallExpr(identifier.lexeme(), elem1);
+					attrLoc.put(cExp,new Report.Location(identifier, attrLoc.get(elem1.get(elem1.size()-1))));
+					return cExp;
+				}
+			case LPAREN: Token lp = check(Token.Symbol.LPAREN);
+			Expr ex = parseExpression();
+			Token rp = check(Token.Symbol.RPAREN);
+			attrLoc.put(ex,new Report.Location(lp,rp));
+			return ex;
+			default: return parseConst();
 		}
 		
 	}
 
-	private void parseElement1(){
+	private List<Expr> parseElement1(){
 		switch(lexAn.peekToken().symbol()){
 			case LPAREN:check(Token.Symbol.LPAREN);
-				parseArguments();
+				List<Expr> ret = parseArguments();
 				check(Token.Symbol.RPAREN);
-				return;
-			default:return;
+				return ret;
+			default:return null;
 		}
 	}
 
-	private void parseArguments(){
+	private List<Expr> parseArguments(){
 		switch(lexAn.peekToken().symbol()){
 			case LPAREN: case INTCONST: case STRINGCONST: case CHARCONST: case IDENTIFIER: case ADD: case SUB: case NOT: case PTR:
-				parseExpressionT();
-				return;
-			default:return;
+				return parseExpressionT();
+			default:return null;
 		}
 	}
 
-	private void parseExpressionT(){
-		parseExpression();
-		parseExpressionT2();
+	private List<Expr> parseExpressionT(){
+		List<Expr> ret = new ArrayList<Expr>();
+		ret.add(parseExpression());
+		List<Expr> t2 = parseExpressionT2();
+		if(t2!=null)
+			ret.addAll(t2);
+		return ret;
 	}
 
-	private void parseExpressionT2(){
+	private List<Expr> parseExpressionT2(){
 		switch(lexAn.peekToken().symbol()){
 			case COMMA: check(Token.Symbol.COMMA);
-				parseExpressionT();
-				return;
-			default:return;
+				return parseExpressionT();
+			default:return null;
 		}
 	}
 
-	private void parseInitializers(){
+	private List<Init> parseInitializers(){
 		switch(lexAn.peekToken().symbol()){
 			case INTCONST: case STRINGCONST: case CHARCONST:
-				parseInitializersT();
-				return;
-			default:return;
+				List<Init> ret = parseInitializersT();
+				return ret;
+			default:return null;
 		}
 	}
 
-	private void parseInitializersT(){
-		parseInitializer();
-		parseInitializersT2();
+	private List<Init> parseInitializersT(){
+		List<Init> ret = new ArrayList<Init>();
+		ret.add(parseInitializer());
+		List<Init> t2 = parseInitializersT2();
+		if(t2!=null)
+			ret.addAll(t2);
+		return ret;
 	}
 
-	private void parseInitializersT2(){
+	private List<Init> parseInitializersT2(){
 		switch(lexAn.peekToken().symbol()){
 			case COMMA: check(Token.Symbol.COMMA);
-				parseInitializersT();
-				return;
-			default:return;
+				return parseInitializersT();
+			default:return null;
 		}
 	}
 
-	private void parseInitializer(){
+	private AST.Init parseInitializer(){
 		switch(lexAn.peekToken().symbol()){
-			case CHARCONST: check(Token.Symbol.CHARCONST);
-				return;
-			case STRINGCONST: check(Token.Symbol.STRINGCONST);
-				return;
-			case INTCONST: check(Token.Symbol.INTCONST);
-				parseInitializer2();
-				return;
+			case CHARCONST: Token cConst =  check(Token.Symbol.CHARCONST);
+				AST.Init chrInit = new AST.Init(new AtomExpr(Type.INTCONST, "1"),new AtomExpr(Type.CHRCONST, cConst.lexeme()));
+				attrLoc.put(chrInit,cConst);
+				return chrInit;
+			case STRINGCONST: Token sConst = check(Token.Symbol.STRINGCONST);
+				AST.Init strInit = new AST.Init(new AtomExpr(Type.INTCONST, "1"),new AtomExpr(Type.STRCONST, sConst.lexeme()));
+				attrLoc.put(strInit,sConst);
+				return strInit;
+			case INTCONST: Token iConst = check(Token.Symbol.INTCONST);
+				AtomExpr init2 = parseInitializer2();
+				if(init2==null){
+					AST.Init intInit = new AST.Init(new AtomExpr(Type.INTCONST, "1"),new AtomExpr(Type.INTCONST, iConst.lexeme()));
+					attrLoc.put(intInit,iConst);
+					return intInit;
+				}
+				else{
+					AST.Init intInit = new AST.Init(new AtomExpr(Type.INTCONST, iConst.lexeme()),init2);
+					attrLoc.put(intInit,new Report.Location(iConst, attrLoc.get(init2)));
+					return intInit;
+				}
 			default: throw new Report.Error(lexAn.peekToken().location(),String.format("Unexpected token: %s",lexAn.peekToken().lexeme()));
 		}
 	}
 
-	private void parseInitializer2(){
+	private AtomExpr parseInitializer2(){
 		switch(lexAn.peekToken().symbol()){
 			case MUL: check(Token.Symbol.MUL);
-				parseConst();
-				return;
-			default:return;
+				return parseConst();
+			default:return null;
 		}
 	}
 
-	private void parseConst(){
+	private AtomExpr parseConst(){
 		switch(lexAn.peekToken().symbol()){
-			case CHARCONST: check(Token.Symbol.CHARCONST);
-				return;
-			case STRINGCONST: check(Token.Symbol.STRINGCONST);
-				return;
-			case INTCONST: check(Token.Symbol.INTCONST);
-				return;
+			case CHARCONST:
+				Token cConst = check(Token.Symbol.CHARCONST);
+				AtomExpr retChar = new AtomExpr(Type.CHRCONST, cConst.lexeme());
+				attrLoc.put(retChar, cConst);
+				return retChar;
+			case STRINGCONST: 
+				Token sConst = check(Token.Symbol.STRINGCONST);
+				AtomExpr retString = new AtomExpr(Type.STRCONST, sConst.lexeme());
+				attrLoc.put(retString,sConst);
+				return retString;
+			case INTCONST: 
+				Token iConst = check(Token.Symbol.INTCONST);
+				AtomExpr retInt = new AtomExpr(Type.INTCONST, iConst.lexeme());
+				attrLoc.put(retInt,iConst);
+				return retInt;
 			default: throw new Report.Error(lexAn.peekToken().location(),String.format("Unexpected token: %s",lexAn.peekToken().lexeme()));
 		}
 	}
@@ -535,7 +704,7 @@ public class SynAn implements AutoCloseable {
 				Report.warning("Unused arguments in the command line.");
 
 			try (SynAn synAn = new SynAn(cmdLineArgs[0])) {
-				synAn.parse();
+				//synAn.parse();
 			}
 
 			// Upajmo, da kdaj pridemo to te tocke.
