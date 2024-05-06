@@ -130,10 +130,7 @@ public class LexAn implements AutoCloseable {
 					int tmpChar = buffChar;
 					nextChar();
 					int hexChar = charFromHex(String.format("%c%c", tmpChar,buffChar));
-					if(hexChar>=32 && hexChar<=126)
-						ret+=(char)hexChar;
-					else
-						throw new Report.Error(new Report.Location(buffCharLine, buffCharColumn-2,buffCharLine,buffCharColumn),String.format("Unexpected hex character"));
+					ret+=(char)hexChar;
 					nextChar();
 					break;
 				}
@@ -221,10 +218,7 @@ public class LexAn implements AutoCloseable {
 								if(buffChar=='\''){
 									nextChar();
 									int hexChar = charFromHex(String.format("%c%c", tmpChar,secondChar));
-									if(hexChar>=32 && hexChar<=126)
-										buffToken = new Token(new Report.Location(buffCharLine, buffCharColumn-5,buffCharLine, buffCharColumn-1), Symbol.CHARCONST,String.format("'%c'", hexChar));
-									else
-										throw new Report.Error(new Report.Location(buffCharLine, buffCharColumn-4,buffCharLine,buffCharColumn-2),String.format("Unexpected hex character"));
+									buffToken = new Token(new Report.Location(buffCharLine, buffCharColumn-5,buffCharLine, buffCharColumn-1), Symbol.CHARCONST,String.format("'%c'", hexChar));
 									return;
 								}
 								else
