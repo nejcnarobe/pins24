@@ -99,18 +99,18 @@ public class LexAn implements AutoCloseable {
 	}
 
 
-	private int charFromHex(String hex){
-		int ret = 0;
+	private String charFromHex(String hex){
+		String ret = "";
 		for(int i = hex.length() - 1; i >= 0; i--) {
 			char c = hex.charAt(i);
 			if(c >= 'A' && c <= 'F') 
-				ret += (c - 'A' + 10) * Math.pow(16, hex.length() - 1 - i);
+				ret = c + ret;
 			else if(c >= '0' && c <= '9')
-				ret += (c - '0') * Math.pow(16, hex.length() - 1 - i);
+				ret = c + ret;
 			else 
-				return -1;
+				throw new Report.Error(new Report.Location(buffCharLine, buffCharColumn),"Invalid hex char");
 		}
-		return (char) ret;
+		return "\\" + ret;
 	}
 
 	private String getWholeString(){
@@ -129,8 +129,8 @@ public class LexAn implements AutoCloseable {
 					default:
 					int tmpChar = buffChar;
 					nextChar();
-					int hexChar = charFromHex(String.format("%c%c", tmpChar,buffChar));
-					ret+=(char)hexChar;
+					String hexChar = charFromHex(String.format("%c%c", tmpChar,buffChar));
+					ret+= hexChar;
 					nextChar();
 					break;
 				}
@@ -167,7 +167,7 @@ public class LexAn implements AutoCloseable {
 
 	private void skipThisLine(){
 		int startingCharLine = buffCharLine;
-		while(buffCharLine<=startingCharLine){
+		while(buffCharLine<=startingCharLine&&buffChar!=-1){
 			nextChar();
 		}
 	}
@@ -217,8 +217,8 @@ public class LexAn implements AutoCloseable {
 								nextChar();
 								if(buffChar=='\''){
 									nextChar();
-									int hexChar = charFromHex(String.format("%c%c", tmpChar,secondChar));
-									buffToken = new Token(new Report.Location(buffCharLine, buffCharColumn-5,buffCharLine, buffCharColumn-1), Symbol.CHARCONST,String.format("'%c'", hexChar));
+									String hexChar = charFromHex(String.format("%c%c", tmpChar,secondChar));
+									buffToken = new Token(new Report.Location(buffCharLine, buffCharColumn-5,buffCharLine, buffCharColumn-1), Symbol.CHARCONST,hexChar);
 									return;
 								}
 								else
