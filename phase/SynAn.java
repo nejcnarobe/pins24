@@ -498,7 +498,7 @@ public class SynAn implements AutoCloseable {
 	private Expr parseElement(){
 		switch(lexAn.peekToken().symbol()){
 			case IDENTIFIER: Token identifier = check(Token.Symbol.IDENTIFIER);
-				List<Expr> elem1 = parseElement1();
+				List<Expr> elem1 = parseElement1(); //
 				if(elem1==null){
 					AST.VarExpr vExp = new AST.VarExpr(identifier.lexeme());
 					attrLoc.put(vExp,identifier);
@@ -506,7 +506,10 @@ public class SynAn implements AutoCloseable {
 				}
 				else{
 					AST.CallExpr cExp = new AST.CallExpr(identifier.lexeme(), elem1);
-					attrLoc.put(cExp,new Report.Location(identifier, attrLoc.get(elem1.get(elem1.size()-1))));
+					if(elem1.size()==0)
+						attrLoc.put(cExp,new Report.Location(identifier.location().begLine(),identifier.location().begColumn(),identifier.location().endLine(),identifier.location().endColumn()+2));
+					else
+						attrLoc.put(cExp,new Report.Location(identifier.location().begLine(),identifier.location().begColumn(),attrLoc.get(elem1.getLast()).location().endLine(),attrLoc.get(elem1.getLast()).location().endColumn()+1));
 					return cExp;
 				}
 			case LPAREN: Token lp = check(Token.Symbol.LPAREN);
@@ -523,6 +526,8 @@ public class SynAn implements AutoCloseable {
 		switch(lexAn.peekToken().symbol()){
 			case LPAREN:check(Token.Symbol.LPAREN);
 				List<Expr> ret = parseArguments();
+				if(ret == null)
+				ret = new ArrayList<Expr>();
 				check(Token.Symbol.RPAREN);
 				return ret;
 			default:return null;
