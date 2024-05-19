@@ -206,26 +206,40 @@ public class Memory {
 			}
 			private int currentOffset = 0;
 			private int currentDepth = 0;
+			Dictionary<Integer, ArrayList<Mem.RelAccess>> vars= new Hashtable<>();
 			@Override
 			public Object visit(final AST.FunDef funDef, final Object arg) {
 				currentOffset = 4;
 				currentDepth++;
+				
 				funDef.pars.accept(this, null);
-				int paramsSize = 4 + funDef.pars.getAll().size() * 4; 
-				int stmtsSize = funDef.stmts.size() * 4;
+				ArrayList<Mem.RelAccess> params = new ArrayList<Mem.RelAccess>();
+				for(int i=0;i<funDef.pars.size();i++)
+					params.add(attrAST.attrParAccess.get(funDef.pars.get(i)));
+				int paramsSize = 4 + params.size()*4; 
+
+				int stmtsSize = 8;
+				currentOffset = -8;
+				funDef.stmts.accept(this, null);
+				ArrayList<Mem.RelAccess> variables = vars.get(currentDepth);
+				if(variables!=null)
+					for(int i=0;i<variables.size();i++)
+						stmtsSize+=variables.get(i).size;
+				else
+					variables=new ArrayList<Mem.RelAccess>();
 
 				Mem.Frame frame = new Mem.Frame(
 					funDef.name,
 					currentDepth,
 					paramsSize,
 					stmtsSize,
-					new LinkedList<Mem.RelAccess>(),
-					new LinkedList<Mem.RelAccess>() 
+					params,
+					variables
 				);
 				attrAST.attrFrame.put(funDef, frame);
-				currentOffset = -8;
-				funDef.stmts.accept(this, null);
+				vars.put(currentDepth, new ArrayList<Mem.RelAccess>());
 				currentDepth--;
+
 				return null;
 			}
 
@@ -290,17 +304,17 @@ public class Memory {
 						varDef.name
 					);
 					attrAST.attrVarAccess.put(varDef, varAccess);
+					if(vars.get(currentDepth)!=null)
+						vars.get(currentDepth).add(varAccess);
+					else{
+						ArrayList<Mem.RelAccess> add = new ArrayList<Mem.RelAccess>();
+						add.add(varAccess);
+						vars.put(currentDepth, add);
+					}
 					return null;
 				}
 			}
 
-			@Override
-			public Object visit(final AST.LetStmt letStmt, final Object arg) {
-				letStmt.defs.accept(this, null);
-
-				letStmt.stmts.accept(this, null);
-				return null;
-			}
 
 	}
 
