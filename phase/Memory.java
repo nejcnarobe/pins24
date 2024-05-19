@@ -204,8 +204,96 @@ public class Memory {
 			@SuppressWarnings({ "doclint:missing" })
 			public MemoryVisitor() {
 			}
+			private int currentOffset = 0;
+			private int currentDepth = 0;
+			@Override
+			public Object visit(final AST.FunDef funDef, final Object arg) {
+				currentOffset = 4;
+				currentDepth++;
+				funDef.pars.accept(this, null);
+				int paramsSize = 4 + funDef.pars.getAll().size() * 4; 
+				int stmtsSize = funDef.stmts.size() * 4;
 
-		/*** TODO ***/
+				Mem.Frame frame = new Mem.Frame(
+					funDef.name,
+					currentDepth,
+					paramsSize,
+					stmtsSize,
+					new LinkedList<Mem.RelAccess>(),
+					new LinkedList<Mem.RelAccess>() 
+				);
+				attrAST.attrFrame.put(funDef, frame);
+				currentOffset = -8;
+				funDef.stmts.accept(this, null);
+				currentDepth--;
+				return null;
+			}
+
+			@Override
+			public Object visit(final AST.ParDef parDef, final Object arg) {
+				Mem.RelAccess paramAccess = new Mem.RelAccess(
+					currentOffset,
+					currentDepth,
+					4,
+					null,
+					parDef.name
+				);
+				attrAST.attrParAccess.put(parDef, paramAccess);
+				currentOffset += 4;
+				return null;
+			}
+
+			@Override
+			public Object visit(final AST.VarDef varDef, final Object arg) {
+				List<AST.Init> inits = varDef.inits.getAll();
+				int size = 0;
+				Vector<Integer> values = new Vector<Integer>();
+				values.add(inits.size());
+				for(int i=0;i<inits.size();i++){
+					AST.Init init = inits.get(i);
+					switch (init.value.type) {
+						case INTCONST:
+							size+= decodeIntConst(init.num, null)  * 4;
+							values.add(decodeIntConst(init.num, null));
+							values.add(1);
+							values.add(decodeIntConst(init.value, null));
+							break;
+						case CHRCONST:
+							size+= decodeIntConst(init.num, null) * 4;
+							values.add(decodeIntConst(init.num, null));
+							values.add(1);
+							values.add(decodeChrConst(init.value, null));
+							break;
+						case STRCONST:
+							size += decodeIntConst(init.num, null) * decodeStrConst(init.value, null).size()*4;
+							values.add(decodeIntConst(init.num, null));
+							values.add(decodeStrConst(init.value, null).size());
+							values.addAll(decodeStrConst(init.value, null));
+							break;
+					}
+
+				}
+				if(values.isEmpty())
+					values = null;
+				currentOffset -= size;
+				Mem.RelAccess varAccess = new Mem.RelAccess(
+					currentOffset,
+					currentDepth,
+					size,
+					values,
+					varDef.name
+				);
+				attrAST.attrVarAccess.put(varDef, varAccess);
+				return null;
+			}
+
+			@Override
+			public Object visit(final AST.LetStmt letStmt, final Object arg) {
+				letStmt.defs.accept(this, null);
+
+				letStmt.stmts.accept(this, null);
+				return null;
+			}
 
 	}
 
