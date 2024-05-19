@@ -276,15 +276,22 @@ public class Memory {
 				if(values.isEmpty())
 					values = null;
 				currentOffset -= size;
-				Mem.RelAccess varAccess = new Mem.RelAccess(
-					currentOffset,
-					currentDepth,
-					size,
-					values,
-					varDef.name
-				);
-				attrAST.attrVarAccess.put(varDef, varAccess);
-				return null;
+				if(currentDepth==0){
+					Mem.AbsAccess varAccess = new Mem.AbsAccess(varDef.name, size, values);
+					attrAST.attrVarAccess.put(varDef, varAccess);
+					return null;
+				}
+				else{
+					Mem.RelAccess varAccess = new Mem.RelAccess(
+						currentOffset,
+						currentDepth,
+						size,
+						values,
+						varDef.name
+					);
+					attrAST.attrVarAccess.put(varDef, varAccess);
+					return null;
+				}
 			}
 
 			@Override
