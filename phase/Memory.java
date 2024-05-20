@@ -314,7 +314,7 @@ public class Memory {
 					return null;
 				}
 			}
-
+		}
 
 	}
 
@@ -438,5 +438,4 @@ public class Memory {
 		}
 	}
 
-}
 }
