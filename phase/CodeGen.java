@@ -2,6 +2,25 @@ package pins24.phase;
 
 import java.util.*;
 import pins24.common.*;
+import pins24.common.AST.AssignStmt;
+import pins24.common.AST.AtomExpr;
+import pins24.common.AST.BinExpr;
+import pins24.common.AST.BinExpr.Oper;
+import pins24.common.Mem.RelAccess;
+import pins24.common.AST.CallExpr;
+import pins24.common.AST.ExprStmt;
+import pins24.common.AST.FunDef;
+import pins24.common.AST.IfStmt;
+import pins24.common.AST.Init;
+import pins24.common.AST.LetStmt;
+import pins24.common.AST.Nodes;
+import pins24.common.AST.ParDef;
+import pins24.common.AST.UnExpr;
+import pins24.common.AST.VarDef;
+import pins24.common.AST.VarExpr;
+import pins24.common.AST.WhileStmt;
+import pins24.common.PDM.DataInstr;
+import pins24.common.PDM.PUSH;
 
 /**
  * Generiranje kode.
@@ -165,7 +184,188 @@ public class CodeGen {
 			public Generator() {
 			}
 
-		    /*** TODO ***/
+			@Override
+		public List<PDM.CodeInstr> visit(final Nodes<? extends AST.Node> nodes, final Mem.Frame arg) {
+			List<PDM.CodeInstr> ret = new ArrayList<PDM.CodeInstr>();
+			for (final AST.Node node : nodes)
+				ret.addAll(node.accept(this, arg));
+			return ret;
+		}
+		//kle ne returnat stvari
+		@Override
+		public List<PDM.CodeInstr> visit(final FunDef funDef, final Mem.Frame arg) {
+			Mem.Frame frame = attrAST.attrFrame.get(funDef);
+			List<PDM.CodeInstr> ret = new ArrayList<PDM.CodeInstr>();
+			ret.add(new PDM.LABEL(funDef.name,null));
+			//ret.add(new PDM.PUSH(4-frame.parsSize,null));
+			ret.add(new PDM.PUSH(8-frame.varsSize,null));
+			ret.add(new PDM.POPN(null));
+			ret.addAll(funDef.pars.accept(this, frame));
+			ret.addAll(funDef.stmts.accept(this, frame));
+			attrAST.attrCode.put(funDef, ret);
+			return ret;
+		}
+
+		@Override
+		public List<PDM.CodeInstr> visit(final ParDef parDef, final Mem.Frame arg) {
+			List<PDM.CodeInstr> ret = new ArrayList<PDM.CodeInstr>();
+			attrAST.attrCode.put(parDef, ret);
+			return ret;
+		}
+
+		@Override
+		public List<PDM.CodeInstr> visit(final VarDef varDef, final Mem.Frame arg) {
+			List<PDM.CodeInstr> ret = new ArrayList<PDM.CodeInstr>();
+			ret.addAll(varDef.inits.accept(this, arg));
+			Mem.Access access = attrAST.attrVarAccess.get(varDef);
+			ArrayList<PDM.DataInstr> data = new ArrayList<PDM.DataInstr>();
+			if(arg ==null){
+
+			}
+			
+			if(access instanceof Mem.AbsAccess){
+				data.add(new PDM.LABEL(varDef.name, null));
+				data.add(new PDM.SIZE(access.size,null));
+				ret.add(new PDM.NAME(varDef.name, null));
+				ret.add(new PDM.NAME(String.format(":%d" ,labelCounter), null));
+				ret.add(new PDM.INIT(null));
+			}
+			else{
+				ret.add(new PDM.REGN(PDM.REGN.Reg.FP,null));
+				ret.add(new PDM.PUSH(((RelAccess)access).offset, null));
+				ret.add(new PDM.OPER(PDM.OPER.Oper.ADD, null));
+				ret.add(new PDM.NAME(String.format(":%d" ,labelCounter), null));
+				ret.add(new PDM.INIT(null));
+			}
+			data.add(new PDM.LABEL(String.format(":%d",labelCounter++), null));
+			for(int i=0;i<access.inits.size();i++){
+				data.add(new PDM.DATA(access.inits.get(i),null));
+			}
+			attrAST.attrData.put(varDef, data);
+			attrAST.attrCode.put(varDef, ret);
+			return ret;
+		}
+
+		@Override
+		public List<PDM.CodeInstr> visit(final Init init, final Mem.Frame arg) {
+			List<PDM.CodeInstr> ret = new ArrayList<PDM.CodeInstr>();
+			
+			//ret.addAll(init.num.accept(this, arg));
+			//ret.addAll(init.value.accept(this, arg));
+			attrAST.attrCode.put(init, ret);
+			return ret;
+		}
+
+		@Override
+		public List<PDM.CodeInstr> visit(final ExprStmt exprStmt, final Mem.Frame arg) {
+			List<PDM.CodeInstr> ret = new ArrayList<PDM.CodeInstr>();
+			ret.addAll(exprStmt.expr.accept(this, arg));
+			attrAST.attrCode.put(exprStmt, ret);
+			return ret;
+		}
+
+		@Override
+		public List<PDM.CodeInstr> visit(final AssignStmt assignStmt, final Mem.Frame arg) {
+			List<PDM.CodeInstr> ret = new ArrayList<PDM.CodeInstr>();
+			ret.addAll(assignStmt.dstExpr.accept(this, arg));
+			ret.addAll(assignStmt.srcExpr.accept(this, arg));
+			attrAST.attrCode.put(assignStmt, ret);
+			return ret;
+		}
+
+		@Override
+		public List<PDM.CodeInstr> visit(final IfStmt ifStmt, final Mem.Frame arg) {
+			List<PDM.CodeInstr> ret = new ArrayList<PDM.CodeInstr>();
+			ret.addAll(ifStmt.cond.accept(this, arg));
+			ret.addAll(ifStmt.thenStmts.accept(this, arg));
+			ret.addAll(ifStmt.elseStmts.accept(this, arg));
+			attrAST.attrCode.put(ifStmt, ret);
+			return ret;
+		}
+
+		@Override
+		public List<PDM.CodeInstr> visit(final WhileStmt whileStmt, final Mem.Frame arg) {
+			List<PDM.CodeInstr> ret = new ArrayList<PDM.CodeInstr>();
+			ret.addAll(whileStmt.cond.accept(this, arg));
+			ret.addAll(whileStmt.stmts.accept(this, arg));
+			attrAST.attrCode.put(whileStmt, ret);
+			return ret;
+		}
+
+		@Override
+		public List<PDM.CodeInstr> visit(final LetStmt letStmt, final Mem.Frame arg) {
+			List<PDM.CodeInstr> ret = new ArrayList<PDM.CodeInstr>();
+			ret.addAll(letStmt.defs.accept(this, arg));
+			ret.addAll(letStmt.stmts.accept(this, arg));
+			attrAST.attrCode.put(letStmt, ret);
+			return ret;
+		}
+
+		@Override
+		public List<PDM.CodeInstr> visit(final AtomExpr atomExpr, final Mem.Frame arg) {
+			List<PDM.CodeInstr> ret = new ArrayList<PDM.CodeInstr>();
+			switch(atomExpr.type){
+				case AtomExpr.Type.INTCONST:
+					ret.add(new PDM.PUSH(Memory.decodeIntConst(atomExpr, null),null));
+				break;
+				case AtomExpr.Type.CHRCONST:
+					ret.add(new PDM.PUSH(Memory.decodeChrConst(atomExpr, null),null));
+				break;
+				case  AtomExpr.Type.STRCONST:
+				break;
+			}
+			attrAST.attrCode.put(atomExpr, ret);
+			return ret;
+		}
+
+		@Override
+		public List<PDM.CodeInstr> visit(final UnExpr unExpr, final Mem.Frame arg) {
+			List<PDM.CodeInstr> ret = new ArrayList<PDM.CodeInstr>();
+			ret.addAll(unExpr.expr.accept(this, arg));
+			attrAST.attrCode.put(unExpr, ret);
+			return ret;
+		}
+
+		@Override
+		public List<PDM.CodeInstr> visit(final BinExpr binExpr, final Mem.Frame arg) {
+			List<PDM.CodeInstr> ret = new ArrayList<PDM.CodeInstr>();
+			ret.addAll(binExpr.fstExpr.accept(this, arg));
+			ret.addAll(binExpr.sndExpr.accept(this, arg));
+			switch (binExpr.oper) {
+				case ADD:
+					ret.add(new PDM.OPER(PDM.OPER.Oper.ADD, null));
+					break;
+				case SUB:
+					ret.add(new PDM.OPER(PDM.OPER.Oper.SUB, null));
+					break;
+				case MUL:
+					ret.add(new PDM.OPER(PDM.OPER.Oper.MUL, null));
+					break;
+				case DIV:
+					ret.add(new PDM.OPER(PDM.OPER.Oper.DIV, null));
+					break;
+					//TODO:
+				default:
+					break;
+			}
+			attrAST.attrCode.put(binExpr, ret);
+			return ret;
+		}
+
+		@Override
+		public List<PDM.CodeInstr> visit(final VarExpr varExpr, final Mem.Frame arg) {
+			List<PDM.CodeInstr> ret = new ArrayList<PDM.CodeInstr>();
+			attrAST.attrCode.put(varExpr, ret);
+			return ret;
+		}
+
+		@Override
+		public List<PDM.CodeInstr> visit(final CallExpr callExpr, final Mem.Frame arg) {
+			List<PDM.CodeInstr> ret = new ArrayList<PDM.CodeInstr>();
+			ret.addAll(callExpr.args.accept(this, arg));
+			attrAST.attrCode.put(callExpr, ret);
+			return ret;
+		}
 
 		}
 
