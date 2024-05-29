@@ -276,8 +276,11 @@ public class CodeGen {
 		@Override
 		public List<PDM.CodeInstr> visit(final AssignStmt assignStmt, final Mem.Frame arg) {
 			List<PDM.CodeInstr> ret = new ArrayList<PDM.CodeInstr>();
-			ret.addAll(assignStmt.dstExpr.accept(this, arg));
 			ret.addAll(assignStmt.srcExpr.accept(this, arg));
+			List<PDM.CodeInstr> dest = assignStmt.dstExpr.accept(this, arg);
+			dest.removeLast();
+			ret.addAll(dest);
+			ret.add(new PDM.SAVE(null));
 			attrAST.attrCode.put(assignStmt, ret);
 			return ret;
 		}
@@ -286,8 +289,19 @@ public class CodeGen {
 		public List<PDM.CodeInstr> visit(final IfStmt ifStmt, final Mem.Frame arg) {
 			List<PDM.CodeInstr> ret = new ArrayList<PDM.CodeInstr>();
 			ret.addAll(ifStmt.cond.accept(this, arg));
+			ret.add(new PDM.NAME(String.format(":%d" ,labelCounter), null));
+			ret.add(new PDM.NAME(String.format(":%d" ,labelCounter+1), null));
+			ret.add(new PDM.CJMP(null));
+			ret.add(new PDM.LABEL(String.format(":%d" ,labelCounter),null));
 			ret.addAll(ifStmt.thenStmts.accept(this, arg));
+			ret.add(new PDM.NAME(String.format(":%d" ,labelCounter+2), null));
+			ret.add(new PDM.UJMP(null));
+			ret.add(new PDM.LABEL(String.format(":%d" ,labelCounter+1),null));
 			ret.addAll(ifStmt.elseStmts.accept(this, arg));
+			ret.add(new PDM.NAME(String.format(":%d" ,labelCounter+2), null));
+			ret.add(new PDM.UJMP(null));
+			ret.add(new PDM.LABEL(String.format(":%d" ,labelCounter+2),null));
+			labelCounter+=3;
 			attrAST.attrCode.put(ifStmt, ret);
 			return ret;
 		}
@@ -342,6 +356,22 @@ public class CodeGen {
 		public List<PDM.CodeInstr> visit(final UnExpr unExpr, final Mem.Frame arg) {
 			List<PDM.CodeInstr> ret = new ArrayList<PDM.CodeInstr>();
 			ret.addAll(unExpr.expr.accept(this, arg));
+			switch (unExpr.oper) {
+				case NOT:
+					ret.add(new PDM.OPER(PDM.OPER.Oper.NOT, null));
+					break;
+				case SUB:
+					ret.add(new PDM.OPER(PDM.OPER.Oper.NEG, null));
+					break;
+				case MEMADDR:
+					ret.removeLast();
+					break;
+				case VALUEAT:
+					ret.add(new PDM.LOAD(null));
+					break;
+				default:
+					break;
+			}
 			attrAST.attrCode.put(unExpr, ret);
 			return ret;
 		}
@@ -364,7 +394,35 @@ public class CodeGen {
 				case DIV:
 					ret.add(new PDM.OPER(PDM.OPER.Oper.DIV, null));
 					break;
-					//TODO:
+				case MOD:
+					ret.add(new PDM.OPER(PDM.OPER.Oper.MOD, null));
+					break;
+				case AND:
+					ret.add(new PDM.OPER(PDM.OPER.Oper.AND, null));
+					break;
+				case OR:
+					ret.add(new PDM.OPER(PDM.OPER.Oper.OR, null));
+					break;
+				case EQU:
+					ret.add(new PDM.OPER(PDM.OPER.Oper.EQU, null));
+					break;
+				case NEQ:
+					ret.add(new PDM.OPER(PDM.OPER.Oper.NEQ, null));
+					break;
+				case GTH:
+					ret.add(new PDM.OPER(PDM.OPER.Oper.GTH, null));
+					break;
+				case LTH:
+					ret.add(new PDM.OPER(PDM.OPER.Oper.LTH, null));
+					break;
+				case GEQ:
+					ret.add(new PDM.OPER(PDM.OPER.Oper.GEQ, null));
+					break;
+				case LEQ:
+					ret.add(new PDM.OPER(PDM.OPER.Oper.LEQ, null));
+					break;
+
+
 				default:
 					break;
 			}
@@ -402,10 +460,10 @@ public class CodeGen {
 		@Override
 		public List<PDM.CodeInstr> visit(final CallExpr callExpr, final Mem.Frame arg) {
 			List<PDM.CodeInstr> ret = new ArrayList<PDM.CodeInstr>();
-			for(int i = 0; i< callExpr.args.size();i++){
-				callExpr.args.get(i).accept(this, arg);
+			for(int i = callExpr.args.size()-1; i>= 0;i--){
+				ret.addAll(callExpr.args.get(i).accept(this, arg));
 			}
-			ret.addAll(callExpr.args.accept(this, arg));
+			//ret.addAll(callExpr.args.accept(this, arg));
 			ret.add(new PDM.REGN(PDM.REGN.Reg.FP,null));
 			ret.add(new PDM.LOAD(null));
 			ret.add(new PDM.NAME(callExpr.name, null));
