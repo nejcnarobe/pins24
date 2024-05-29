@@ -185,6 +185,8 @@ public class CodeGen {
 			public Generator() {
 			}
 			
+			public final Map<String, FunDef> functions = new HashMap<String, FunDef>();
+			public final Map<FunDef, String> functionNames = new HashMap<FunDef,String>();
 
 			@Override
 		public List<PDM.CodeInstr> visit(final Nodes<? extends AST.Node> nodes, final Mem.Frame arg) {
@@ -202,9 +204,18 @@ public class CodeGen {
 				if(frame==null){
 					frame = attrAST.attrFrame.get(funDef);
 					name = funDef.name;
+					functionNames.put(funDef,name);
 				}
 				else{
 					name = frame.name + "." + funDef.name;
+					String tmpName = name;
+					int p = 0;
+					while(functions.get(name)!=null){
+						p++;
+						name=tmpName +  ","+ String.valueOf(p);
+					}
+					functions.put(name, funDef);
+					functionNames.put(funDef,name);
 					frame = attrAST.attrFrame.get(funDef);
 					Mem.Frame newframe = new Mem.Frame(name, frame.depth, frame.parsSize, frame.varsSize,frame.debugPars, frame.debugVars);
 					frame=newframe;
@@ -324,18 +335,18 @@ public class CodeGen {
 		@Override
 		public List<PDM.CodeInstr> visit(final WhileStmt whileStmt, final Mem.Frame arg) {
 			List<PDM.CodeInstr> ret = new ArrayList<PDM.CodeInstr>();
-
-			ret.add(new PDM.LABEL(String.format("whileStart:%d" ,whileCounter),null));
-			ret.addAll(whileStmt.cond.accept(this, arg));
-			ret.add(new PDM.NAME(String.format("whileTrue:%d" ,whileCounter), null));
-			ret.add(new PDM.NAME(String.format("whileFalse:%d" ,whileCounter), null));
-			ret.add(new PDM.CJMP(null));
-			ret.add(new PDM.LABEL(String.format("whileTrue:%d" ,whileCounter),null));
-			ret.addAll(whileStmt.stmts.accept(this, arg));
-			ret.add(new PDM.NAME(String.format("whileStart:%d" ,whileCounter), null));
-			ret.add(new PDM.UJMP(null));
-			ret.add(new PDM.LABEL(String.format("whileFalse:%d" ,whileCounter),null));
+			int count = whileCounter;
 			whileCounter++;
+			ret.add(new PDM.LABEL(String.format("whileStart:%d" ,count),null));
+			ret.addAll(whileStmt.cond.accept(this, arg));
+			ret.add(new PDM.NAME(String.format("whileTrue:%d" ,count), null));
+			ret.add(new PDM.NAME(String.format("whileFalse:%d" ,count), null));
+			ret.add(new PDM.CJMP(null));
+			ret.add(new PDM.LABEL(String.format("whileTrue:%d" ,count),null));
+			ret.addAll(whileStmt.stmts.accept(this, arg));
+			ret.add(new PDM.NAME(String.format("whileStart:%d" ,count), null));
+			ret.add(new PDM.UJMP(null));
+			ret.add(new PDM.LABEL(String.format("whileFalse:%d" ,count),null));
 			attrAST.attrCode.put(whileStmt, ret);
 			return ret;
 		}
@@ -491,12 +502,18 @@ public class CodeGen {
 				ret.addAll(callExpr.args.get(i).accept(this, arg));
 			}
 			//ret.addAll(callExpr.args.accept(this, arg));
+			/* 
 			String name = "";
-				String scope[] = arg.name.split("\\.");
-				for(int i=0;i<funDefFrame.depth-1;i++)
-					name+=scope[i] + ".";
-				name+=callExpr.name;
-			
+			String scope[] = arg.name.split("\\.");
+			for(int i=0;i<funDefFrame.depth-1;i++)
+				name+=scope[i] + ".";
+			name+=callExpr.name;
+			*/
+			String name = "";
+			if(functionNames.get(funDef) == null)
+				name=callExpr.name;
+			else
+				name = functionNames.get(funDef);
 			ret.add(new PDM.REGN(PDM.REGN.Reg.FP,null));
 			
 			for(int i= 0;i< arg.depth - funDefFrame.depth + 1;i++)
