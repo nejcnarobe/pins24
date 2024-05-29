@@ -477,6 +477,8 @@ public class CodeGen {
 				}
 				else{
 					ret.add(new PDM.REGN(PDM.REGN.Reg.FP,null));
+					for (int i = 0; i < arg.depth - ((Mem.RelAccess) access).depth; i++)
+						ret.add(new PDM.LOAD(null));
 					ret.add(new PDM.PUSH(((RelAccess)access).offset, null));
 					ret.add(new PDM.OPER(PDM.OPER.Oper.ADD, null));
 					ret.add(new PDM.LOAD(null));
@@ -485,6 +487,8 @@ public class CodeGen {
 			else{
 				access = attrAST.attrParAccess.get(attrAST.attrDef.get(varExpr));
 				ret.add(new PDM.REGN(PDM.REGN.Reg.FP,null));
+				for (int i = 0; i < arg.depth - ((Mem.RelAccess) access).depth; i++)
+					ret.add(new PDM.LOAD(null));
 				ret.add(new PDM.PUSH(((RelAccess)access).offset, null));
 				ret.add(new PDM.OPER(PDM.OPER.Oper.ADD, null));
 				ret.add(new PDM.LOAD(null));
