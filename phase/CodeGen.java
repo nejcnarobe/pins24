@@ -313,6 +313,7 @@ public class CodeGen {
 		@Override
 		public List<PDM.CodeInstr> visit(final AtomExpr atomExpr, final Mem.Frame arg) {
 			List<PDM.CodeInstr> ret = new ArrayList<PDM.CodeInstr>();
+			ArrayList<PDM.DataInstr> data = new ArrayList<PDM.DataInstr>();
 			switch(atomExpr.type){
 				case AtomExpr.Type.INTCONST:
 					ret.add(new PDM.PUSH(Memory.decodeIntConst(atomExpr, null),null));
@@ -321,9 +322,19 @@ public class CodeGen {
 					ret.add(new PDM.PUSH(Memory.decodeChrConst(atomExpr, null),null));
 				break;
 				case  AtomExpr.Type.STRCONST:
+				String name = String.format(":%d",labelCounter);
+				data.add(new PDM.LABEL(name, null));
+				Vector<Integer> inits = Memory.decodeStrConst(atomExpr, null);
+				for(int i=0;i<inits.size();i++){
+					data.add(new PDM.DATA(inits.get(i),null));
+				}
+				ret.add(new PDM.NAME(name,null));
+				labelCounter++;
+				
 				break;
 			}
 			attrAST.attrCode.put(atomExpr, ret);
+			attrAST.attrData.put(atomExpr, data);
 			return ret;
 		}
 
@@ -391,10 +402,10 @@ public class CodeGen {
 		@Override
 		public List<PDM.CodeInstr> visit(final CallExpr callExpr, final Mem.Frame arg) {
 			List<PDM.CodeInstr> ret = new ArrayList<PDM.CodeInstr>();
-			ret.addAll(callExpr.args.accept(this, arg));
 			for(int i = 0; i< callExpr.args.size();i++){
 				callExpr.args.get(i).accept(this, arg);
 			}
+			ret.addAll(callExpr.args.accept(this, arg));
 			ret.add(new PDM.REGN(PDM.REGN.Reg.FP,null));
 			ret.add(new PDM.LOAD(null));
 			ret.add(new PDM.NAME(callExpr.name, null));
