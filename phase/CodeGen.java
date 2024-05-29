@@ -309,8 +309,17 @@ public class CodeGen {
 		@Override
 		public List<PDM.CodeInstr> visit(final WhileStmt whileStmt, final Mem.Frame arg) {
 			List<PDM.CodeInstr> ret = new ArrayList<PDM.CodeInstr>();
+
+			ret.add(new PDM.LABEL(String.format(":%d" ,labelCounter),null));
 			ret.addAll(whileStmt.cond.accept(this, arg));
+			ret.add(new PDM.NAME(String.format(":%d" ,labelCounter+1), null));
+			ret.add(new PDM.NAME(String.format(":%d" ,labelCounter+2), null));
+			ret.add(new PDM.CJMP(null));
+			ret.add(new PDM.LABEL(String.format(":%d" ,labelCounter+1),null));
 			ret.addAll(whileStmt.stmts.accept(this, arg));
+			ret.add(new PDM.NAME(String.format(":%d" ,labelCounter), null));
+			ret.add(new PDM.UJMP(null));
+			ret.add(new PDM.LABEL(String.format(":%d" ,labelCounter+2),null));
 			attrAST.attrCode.put(whileStmt, ret);
 			return ret;
 		}
