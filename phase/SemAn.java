@@ -538,6 +538,7 @@ public class SemAn {
 
 			@Override
 			public Object visit(final UnExpr unExpr, final Object arg) {
+				unExpr.expr.accept(this, arg);
 				switch (unExpr.oper) {
 					case UnExpr.Oper.MEMADDR:
 						if(attrAST.attrLVal.get(unExpr.expr)==null)
@@ -548,7 +549,6 @@ public class SemAn {
 					break;
 					default: break;
 				}
-				unExpr.expr.accept(this, arg);
 				return null;
 			}
 

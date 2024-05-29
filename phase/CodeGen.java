@@ -154,7 +154,8 @@ public class CodeGen {
 
 		/** Stevec anonimnih label. */
 		private int labelCounter = 0;
-
+		private int ifCounter = 0;
+		private int whileCounter = 0;
 		/**
 		 * Ustvari nov generator kode v abstraktnem sintaksnem drevesu.
 		 * 
@@ -183,6 +184,7 @@ public class CodeGen {
 			@SuppressWarnings({ "doclint:missing" })
 			public Generator() {
 			}
+			
 
 			@Override
 		public List<PDM.CodeInstr> visit(final Nodes<? extends AST.Node> nodes, final Mem.Frame arg) {
@@ -191,21 +193,33 @@ public class CodeGen {
 				ret.addAll(node.accept(this, arg));
 			return ret;
 		}
-		//kle ne returnat stvari
 		@Override
 		public List<PDM.CodeInstr> visit(final FunDef funDef, final Mem.Frame arg) {
-			Mem.Frame frame = attrAST.attrFrame.get(funDef);
 			List<PDM.CodeInstr> ret = new ArrayList<PDM.CodeInstr>();
-			ret.add(new PDM.LABEL(funDef.name,null));
-			//ret.add(new PDM.PUSH(4-frame.parsSize,null));
-			ret.add(new PDM.PUSH(8-frame.varsSize,null));
-			ret.add(new PDM.POPN(null));
-			ret.addAll(funDef.pars.accept(this, frame));
-			ret.addAll(funDef.stmts.accept(this, frame));
-			ret.add(new PDM.PUSH(frame.parsSize - 4,null));
-			ret.add(new PDM.RETN(frame, null));
-			attrAST.attrCode.put(funDef, ret);
-			return ret;
+			if(!funDef.stmts.getAll().isEmpty()){
+				Mem.Frame frame = arg;
+				String name = "";
+				if(frame==null){
+					frame = attrAST.attrFrame.get(funDef);
+					name = funDef.name;
+				}
+				else{
+					name = frame.name + "." + funDef.name;
+					frame = attrAST.attrFrame.get(funDef);
+					Mem.Frame newframe = new Mem.Frame(name, frame.depth, frame.parsSize, frame.varsSize,frame.debugPars, frame.debugVars);
+					frame=newframe;
+				}
+				ret.add(new PDM.LABEL(name,null));
+				//ret.add(new PDM.PUSH(4-frame.parsSize,null));
+				ret.add(new PDM.PUSH(8-frame.varsSize,null));
+				ret.add(new PDM.POPN(null));
+				ret.addAll(funDef.pars.accept(this, frame));
+				ret.addAll(funDef.stmts.accept(this, frame));
+				ret.add(new PDM.PUSH(frame.parsSize - 4,null));
+				ret.add(new PDM.RETN(frame, null));
+				attrAST.attrCode.put(funDef, ret);
+			}
+			return new ArrayList<PDM.CodeInstr>(); //ret;
 		}
 
 		@Override
@@ -288,20 +302,21 @@ public class CodeGen {
 		@Override
 		public List<PDM.CodeInstr> visit(final IfStmt ifStmt, final Mem.Frame arg) {
 			List<PDM.CodeInstr> ret = new ArrayList<PDM.CodeInstr>();
+			int count = ifCounter;
+			ifCounter++;
 			ret.addAll(ifStmt.cond.accept(this, arg));
-			ret.add(new PDM.NAME(String.format(":%d" ,labelCounter), null));
-			ret.add(new PDM.NAME(String.format(":%d" ,labelCounter+1), null));
+			ret.add(new PDM.NAME(String.format("ifTrue:%d" ,count), null));
+			ret.add(new PDM.NAME(String.format("ifFalse:%d" ,count), null));
 			ret.add(new PDM.CJMP(null));
-			ret.add(new PDM.LABEL(String.format(":%d" ,labelCounter),null));
+			ret.add(new PDM.LABEL(String.format("ifTrue:%d" ,count),null));
 			ret.addAll(ifStmt.thenStmts.accept(this, arg));
-			ret.add(new PDM.NAME(String.format(":%d" ,labelCounter+2), null));
+			ret.add(new PDM.NAME(String.format("endIf:%d" ,count), null));
 			ret.add(new PDM.UJMP(null));
-			ret.add(new PDM.LABEL(String.format(":%d" ,labelCounter+1),null));
+			ret.add(new PDM.LABEL(String.format("ifFalse:%d" ,count),null));
 			ret.addAll(ifStmt.elseStmts.accept(this, arg));
-			ret.add(new PDM.NAME(String.format(":%d" ,labelCounter+2), null));
+			ret.add(new PDM.NAME(String.format("endIf:%d" ,count), null));
 			ret.add(new PDM.UJMP(null));
-			ret.add(new PDM.LABEL(String.format(":%d" ,labelCounter+2),null));
-			labelCounter+=3;
+			ret.add(new PDM.LABEL(String.format("endIf:%d" ,count),null));
 			attrAST.attrCode.put(ifStmt, ret);
 			return ret;
 		}
@@ -310,16 +325,17 @@ public class CodeGen {
 		public List<PDM.CodeInstr> visit(final WhileStmt whileStmt, final Mem.Frame arg) {
 			List<PDM.CodeInstr> ret = new ArrayList<PDM.CodeInstr>();
 
-			ret.add(new PDM.LABEL(String.format(":%d" ,labelCounter),null));
+			ret.add(new PDM.LABEL(String.format("whileStart:%d" ,whileCounter),null));
 			ret.addAll(whileStmt.cond.accept(this, arg));
-			ret.add(new PDM.NAME(String.format(":%d" ,labelCounter+1), null));
-			ret.add(new PDM.NAME(String.format(":%d" ,labelCounter+2), null));
+			ret.add(new PDM.NAME(String.format("whileTrue:%d" ,whileCounter), null));
+			ret.add(new PDM.NAME(String.format("whileFalse:%d" ,whileCounter), null));
 			ret.add(new PDM.CJMP(null));
-			ret.add(new PDM.LABEL(String.format(":%d" ,labelCounter+1),null));
+			ret.add(new PDM.LABEL(String.format("whileTrue:%d" ,whileCounter),null));
 			ret.addAll(whileStmt.stmts.accept(this, arg));
-			ret.add(new PDM.NAME(String.format(":%d" ,labelCounter), null));
+			ret.add(new PDM.NAME(String.format("whileStart:%d" ,whileCounter), null));
 			ret.add(new PDM.UJMP(null));
-			ret.add(new PDM.LABEL(String.format(":%d" ,labelCounter+2),null));
+			ret.add(new PDM.LABEL(String.format("whileFalse:%d" ,whileCounter),null));
+			whileCounter++;
 			attrAST.attrCode.put(whileStmt, ret);
 			return ret;
 		}
@@ -468,14 +484,26 @@ public class CodeGen {
 
 		@Override
 		public List<PDM.CodeInstr> visit(final CallExpr callExpr, final Mem.Frame arg) {
+			AST.FunDef funDef = (AST.FunDef) attrAST.attrDef.get(callExpr);
+			Mem.Frame funDefFrame = attrAST.attrFrame.get(funDef);
 			List<PDM.CodeInstr> ret = new ArrayList<PDM.CodeInstr>();
 			for(int i = callExpr.args.size()-1; i>= 0;i--){
 				ret.addAll(callExpr.args.get(i).accept(this, arg));
 			}
 			//ret.addAll(callExpr.args.accept(this, arg));
+			String name = "";
+				String scope[] = arg.name.split("\\.");
+				for(int i=0;i<funDefFrame.depth-1;i++)
+					name+=scope[i] + ".";
+				name+=callExpr.name;
+			
 			ret.add(new PDM.REGN(PDM.REGN.Reg.FP,null));
-			ret.add(new PDM.LOAD(null));
-			ret.add(new PDM.NAME(callExpr.name, null));
+			
+			for(int i= 0;i< arg.depth - funDefFrame.depth + 1;i++)
+				ret.add(new PDM.LOAD(null));
+				
+			//ret.add(new PDM.LOAD(null));
+			ret.add(new PDM.NAME(name, null));
 			ret.add(new PDM.CALL(arg,null));
 			attrAST.attrCode.put(callExpr, ret);
 			return ret;
