@@ -202,6 +202,8 @@ public class CodeGen {
 			ret.add(new PDM.POPN(null));
 			ret.addAll(funDef.pars.accept(this, frame));
 			ret.addAll(funDef.stmts.accept(this, frame));
+			ret.add(new PDM.PUSH(frame.parsSize - 4,null));
+			ret.add(new PDM.RETN(frame, null));
 			attrAST.attrCode.put(funDef, ret);
 			return ret;
 		}
@@ -209,6 +211,13 @@ public class CodeGen {
 		@Override
 		public List<PDM.CodeInstr> visit(final ParDef parDef, final Mem.Frame arg) {
 			List<PDM.CodeInstr> ret = new ArrayList<PDM.CodeInstr>();
+			/*
+			Mem.Access access = attrAST.attrParAccess.get(parDef);
+			ret.add(new PDM.REGN(PDM.REGN.Reg.FP,null));
+			ret.add(new PDM.PUSH(((RelAccess)access).offset, null));
+			ret.add(new PDM.OPER(PDM.OPER.Oper.ADD, null));
+			ret.add(new PDM.LOAD(null));
+			*/
 			attrAST.attrCode.put(parDef, ret);
 			return ret;
 		}
@@ -252,7 +261,7 @@ public class CodeGen {
 			
 			//ret.addAll(init.num.accept(this, arg));
 			//ret.addAll(init.value.accept(this, arg));
-			attrAST.attrCode.put(init, ret);
+			//attrAST.attrCode.put(init, ret);
 			return ret;
 		}
 
@@ -355,6 +364,26 @@ public class CodeGen {
 		@Override
 		public List<PDM.CodeInstr> visit(final VarExpr varExpr, final Mem.Frame arg) {
 			List<PDM.CodeInstr> ret = new ArrayList<PDM.CodeInstr>();
+			Mem.Access access = attrAST.attrVarAccess.get(attrAST.attrDef.get(varExpr));
+			if(access != null){
+				if(access instanceof Mem.AbsAccess){
+					ret.add(new PDM.NAME(varExpr.name, null));
+					ret.add(new PDM.LOAD(null));
+				}
+				else{
+					ret.add(new PDM.REGN(PDM.REGN.Reg.FP,null));
+					ret.add(new PDM.PUSH(((RelAccess)access).offset, null));
+					ret.add(new PDM.OPER(PDM.OPER.Oper.ADD, null));
+					ret.add(new PDM.LOAD(null));
+				}
+			}
+			else{
+				access = attrAST.attrParAccess.get(attrAST.attrDef.get(varExpr));
+				ret.add(new PDM.REGN(PDM.REGN.Reg.FP,null));
+				ret.add(new PDM.PUSH(((RelAccess)access).offset, null));
+				ret.add(new PDM.OPER(PDM.OPER.Oper.ADD, null));
+				ret.add(new PDM.LOAD(null));
+			}
 			attrAST.attrCode.put(varExpr, ret);
 			return ret;
 		}
@@ -363,6 +392,13 @@ public class CodeGen {
 		public List<PDM.CodeInstr> visit(final CallExpr callExpr, final Mem.Frame arg) {
 			List<PDM.CodeInstr> ret = new ArrayList<PDM.CodeInstr>();
 			ret.addAll(callExpr.args.accept(this, arg));
+			for(int i = 0; i< callExpr.args.size();i++){
+				callExpr.args.get(i).accept(this, arg);
+			}
+			ret.add(new PDM.REGN(PDM.REGN.Reg.FP,null));
+			ret.add(new PDM.LOAD(null));
+			ret.add(new PDM.NAME(callExpr.name, null));
+			ret.add(new PDM.CALL(arg,null));
 			attrAST.attrCode.put(callExpr, ret);
 			return ret;
 		}
