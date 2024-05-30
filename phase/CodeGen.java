@@ -185,8 +185,8 @@ public class CodeGen {
 			public Generator() {
 			}
 			
-			public final Map<String, FunDef> functions = new HashMap<String, FunDef>();
-			public final Map<FunDef, String> functionNames = new HashMap<FunDef,String>();
+			//public final Map<String, FunDef> functions = new HashMap<String, FunDef>();
+			//public final Map<FunDef, String> functionNames = new HashMap<FunDef,String>();
 
 			@Override
 		public List<PDM.CodeInstr> visit(final Nodes<? extends AST.Node> nodes, final Mem.Frame arg) {
@@ -199,28 +199,9 @@ public class CodeGen {
 		public List<PDM.CodeInstr> visit(final FunDef funDef, final Mem.Frame arg) {
 			List<PDM.CodeInstr> ret = new ArrayList<PDM.CodeInstr>();
 			if(!funDef.stmts.getAll().isEmpty()){
-				Mem.Frame frame = arg;
-				String name = "";
-				if(frame==null){
-					frame = attrAST.attrFrame.get(funDef);
-					name = funDef.name;
-					functionNames.put(funDef,name);
-				}
-				else{
-					name = frame.name + "." + funDef.name;
-					String tmpName = name;
-					int p = 0;
-					while(functions.get(name)!=null){
-						p++;
-						name=tmpName +  ","+ String.valueOf(p);
-					}
-					functions.put(name, funDef);
-					functionNames.put(funDef,name);
-					frame = attrAST.attrFrame.get(funDef);
-					Mem.Frame newframe = new Mem.Frame(name, frame.depth, frame.parsSize, frame.varsSize,frame.debugPars, frame.debugVars);
-					frame=newframe;
-				}
-				ret.add(new PDM.LABEL(name,null));
+				
+				Mem.Frame frame = attrAST.attrFrame.get(funDef);
+				ret.add(new PDM.LABEL(frame.name,null));
 				//ret.add(new PDM.PUSH(4-frame.parsSize,null));
 				ret.add(new PDM.PUSH(8-frame.varsSize,null));
 				ret.add(new PDM.POPN(null));
@@ -505,26 +486,13 @@ public class CodeGen {
 			for(int i = callExpr.args.size()-1; i>= 0;i--){
 				ret.addAll(callExpr.args.get(i).accept(this, arg));
 			}
-			//ret.addAll(callExpr.args.accept(this, arg));
-			/* 
-			String name = "";
-			String scope[] = arg.name.split("\\.");
-			for(int i=0;i<funDefFrame.depth-1;i++)
-				name+=scope[i] + ".";
-			name+=callExpr.name;
-			*/
-			String name = "";
-			if(functionNames.get(funDef) == null)
-				name=callExpr.name;
-			else
-				name = functionNames.get(funDef);
 			ret.add(new PDM.REGN(PDM.REGN.Reg.FP,null));
 			
 			for(int i= 0;i< arg.depth - funDefFrame.depth + 1;i++)
 				ret.add(new PDM.LOAD(null));
-				
+			
 			//ret.add(new PDM.LOAD(null));
-			ret.add(new PDM.NAME(name, null));
+			ret.add(new PDM.NAME(funDefFrame.name, null));
 			ret.add(new PDM.CALL(arg,null));
 			attrAST.attrCode.put(callExpr, ret);
 			return ret;

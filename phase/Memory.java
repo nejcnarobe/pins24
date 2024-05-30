@@ -206,12 +206,23 @@ public class Memory {
 			}
 			private int currentOffset = 0;
 			private int currentDepth = 0;
+			private String name = "";
+			private ArrayList<String> functions = new ArrayList<String>();
 			Dictionary<Integer, ArrayList<Mem.RelAccess>> vars= new Hashtable<>();
 			@Override
 			public Object visit(final AST.FunDef funDef, final Object arg) {
 				currentOffset = 4;
 				currentDepth++;
-				
+				if(name.isEmpty())
+					name = funDef.name;
+				else
+					name = name + "." + funDef.name;
+				int r = 0;
+				String tmpName = name;
+				while(functions.contains(name)){
+					r++;
+					name = tmpName + "," + String.valueOf(r);
+				}
 				funDef.pars.accept(this, null);
 				ArrayList<Mem.RelAccess> params = new ArrayList<Mem.RelAccess>();
 				for(int i=0;i<funDef.pars.size();i++)
@@ -229,7 +240,7 @@ public class Memory {
 					variables=new ArrayList<Mem.RelAccess>();
 
 				Mem.Frame frame = new Mem.Frame(
-					funDef.name,
+					name,
 					currentDepth,
 					paramsSize,
 					stmtsSize,
@@ -239,7 +250,12 @@ public class Memory {
 				attrAST.attrFrame.put(funDef, frame);
 				vars.put(currentDepth, new ArrayList<Mem.RelAccess>());
 				currentDepth--;
-
+				int index = name.lastIndexOf(".");
+				if(index == -1)
+					name = "";
+				else{
+					name = name.substring(0, index);
+				}
 				return null;
 			}
 
