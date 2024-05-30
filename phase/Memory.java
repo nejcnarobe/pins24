@@ -223,6 +223,7 @@ public class Memory {
 					r++;
 					name = tmpName + "," + String.valueOf(r);
 				}
+				functions.add(name);
 				funDef.pars.accept(this, null);
 				ArrayList<Mem.RelAccess> params = new ArrayList<Mem.RelAccess>();
 				for(int i=0;i<funDef.pars.size();i++)
